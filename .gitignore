@@ -10,7 +10,15 @@ __pycache__/
 # 环境变量与日志
 .env
 .env.*
+!.env.example
 *.log
+
+# 本地数据库、测试与云函数产物
+.local/
+dist-cloud/
+dist-local/
+playwright-report/
+test-results/
 
 # 编辑器与系统文件
 .vscode/

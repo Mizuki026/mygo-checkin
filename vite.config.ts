@@ -1,0 +1,40 @@
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['icon.svg'],
+      manifest: {
+        name: '合拍 · 乐队练习记录',
+        short_name: '合拍',
+        description: '记录每一次排练与个人练习',
+        lang: 'zh-CN',
+        theme_color: '#f4f2ec',
+        background_color: '#f4f2ec',
+        display: 'standalone',
+        start_url: '/',
+        scope: '/',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallbackDenylist: [/^\/api/],
+        runtimeCaching: [],
+      },
+    }),
+  ],
+  server: {
+    host: '127.0.0.1',
+    port: Number(process.env.WEB_PORT || 5173),
+    strictPort: true,
+    proxy: { '/api': `http://127.0.0.1:${process.env.SERVER_PORT || 4010}` },
+  },
+  build: { target: 'es2022' },
+});

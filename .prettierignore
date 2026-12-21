@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-cloud
+dist-local
+.local
+package-lock.json
+/database/
+test-results
+playwright-report
