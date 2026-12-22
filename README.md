@@ -17,11 +17,11 @@ npm run dev
 
 | 账号    | 初始密码     | 示例成员 |
 | ------- | ------------ | -------- |
-| member1 | BandLocal!01 | 阿川     |
-| member2 | BandLocal!02 | 小野     |
-| member3 | BandLocal!03 | 大树     |
-| member4 | BandLocal!04 | 可乐     |
-| member5 | BandLocal!05 | 阿北     |
+| member1 | BandLocal!01 | 千早爱音 |
+| member2 | BandLocal!02 | 长崎素世 |
+| member3 | BandLocal!03 | 高松灯   |
+| member4 | BandLocal!04 | 椎名立希 |
+| member5 | BandLocal!05 | 要乐奈   |
 
 以上账号仅用于本地体验。开发服务只监听本机回环地址，不能当作正式服务对外发布。数据保存在 `.local/pgdata`，重启后保留；登录会话在服务重启后失效，重新登录即可。所有时间统计按上海日期解释。
 

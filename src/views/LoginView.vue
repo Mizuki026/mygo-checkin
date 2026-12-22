@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultNames as accounts } from '../../shared/band';
 import { ref } from 'vue';
 import { isLocal, login, messageOf } from '../lib/api';
 import { refreshBootstrap } from '../lib/state';
@@ -7,7 +8,6 @@ const username = ref('');
 const password = ref('');
 const busy = ref(false);
 const error = ref('');
-const accounts = ['阿川', '小野', '大树', '可乐', '阿北'];
 function choose(index: number) {
   username.value = `member${index + 1}`;
   password.value = `BandLocal!0${index + 1}`;

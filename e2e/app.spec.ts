@@ -74,7 +74,7 @@ test('个人练习支持同日多次、修改和按日期查看统计', async ({
     .locator('.data-panel')
     .filter({ has: page.getByRole('heading', { name: '个人练习积累' }) })
     .getByRole('row')
-    .filter({ hasText: '大树' });
+    .filter({ hasText: '高松灯' });
   await expect(row.getByRole('cell').nth(0)).toHaveText('1');
   await expect(row.getByRole('cell').nth(1)).toHaveText('2');
   await page.screenshot({ path: 'test-results/mobile-statistics.png', fullPage: true });

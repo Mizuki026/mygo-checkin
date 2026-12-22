@@ -33,7 +33,7 @@ test('账号密码校验、会话恢复及退出登录', async () => {
     .expect(200);
   expect(login.headers['set-cookie'][0]).toContain('HttpOnly');
   expect(login.headers['set-cookie'][0]).toContain('SameSite=Strict');
-  expect((await agent.get('/api/session')).body.data.displayName).toBe('阿川');
+  expect((await agent.get('/api/session')).body.data.displayName).toBe('千早爱音');
   expect(
     (await agent.post('/api').set('Origin', origin).send({ action: 'bootstrap' })).body.data
       .members,
