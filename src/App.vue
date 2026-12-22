@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/vue';
 import { bootstrap, currentMember, notify, refreshBootstrap, toast } from './lib/state';
 import { hasSession, isLocal, logout, messageOf } from './lib/api';
 import AppIcon from './components/AppIcon.vue';
+import MemberAvatar from './components/MemberAvatar.vue';
 import LoginView from './views/LoginView.vue';
 
 const loading = ref(true);
@@ -69,56 +70,46 @@ onUnmounted(() => {
   </div>
   <LoginView v-else-if="!bootstrap" />
   <div v-else class="app-layout">
-    <aside class="sidebar">
-      <a href="/rehearsals" class="brand"
-        ><span class="brand-mark"><AppIcon name="wave" :size="25" /></span
-        ><span>合拍<span class="brand-en">BAND JOURNAL</span></span></a
-      >
-      <p class="sidebar-caption">我们的排练室</p>
-      <nav aria-label="主导航">
-        <RouterLink v-for="item in navigation" :key="item.to" :to="item.to"
-          ><AppIcon :name="item.icon" /><span>{{ item.label }}</span
-          ><span class="nav-indicator"></span
-        ></RouterLink>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="sidebar-quote">音乐是日常，<br />也是一起的远方。</div>
-        <span class="small muted">FIVE PEOPLE. ONE SOUND.</span>
-      </div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <a class="mobile-brand" href="/rehearsals"
-          ><span class="brand-mark"><AppIcon name="wave" :size="22" /></span>合拍</a
-        ><span class="topbar-caption">把每一拍，练成默契。</span>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/rehearsals" class="brand">
+          <span class="brand-mark"><AppIcon name="wave" :size="25" /></span>
+          合拍<span class="brand-en">BAND JOURNAL</span>
+        </a>
+        <nav class="desktop-nav" aria-label="主导航">
+          <RouterLink v-for="item in navigation" :key="item.to" :to="item.to">
+            <AppIcon :name="item.icon" :size="19" />{{ item.label }}
+          </RouterLink>
+        </nav>
         <div class="topbar-right">
           <span class="connection-label"
             ><i class="status-dot" :class="{ offline: !online }"></i
             >{{ !online ? '已离线' : isLocal ? '本地体验' : '在线' }}</span
-          ><span class="user-avatar">{{ currentMember?.displayName.slice(0, 1) }}</span
-          ><span class="user-name">{{ currentMember?.displayName }}</span
-          ><button class="icon-button" :disabled="leaving" aria-label="退出登录" @click="leave">
+          >
+          <MemberAvatar v-if="currentMember" :name="currentMember.displayName" />
+          <span class="user-name">{{ currentMember?.displayName }}</span>
+          <button
+            class="icon-button"
+            :disabled="leaving"
+            aria-label="退出登录"
+            title="退出登录"
+            @click="leave"
+          >
             <AppIcon name="logout" :size="18" />
           </button>
         </div>
-      </header>
-      <div v-if="!online" class="offline-banner" role="status">
-        当前已离线，联网后才能保存打卡。
       </div>
-      <div v-if="needRefresh" class="update-banner" role="status">
-        新版本已准备好，请先保存正在编辑的内容。<button
-          class="text-button"
-          @click="updateServiceWorker(true)"
-        >
-          刷新应用
-        </button>
-      </div>
-      <main class="page-content"><RouterView /></main>
-      <footer class="page-footer">
-        <span>一点一滴，都会成为好声音。</span
-        ><span>KEEP THE BAND GOING <AppIcon name="wave" :size="15" /></span>
-      </footer>
+    </header>
+    <div v-if="!online" class="offline-banner" role="status">当前已离线，联网后才能保存打卡。</div>
+    <div v-if="needRefresh" class="update-banner" role="status">
+      新版本已准备好，请先保存正在编辑的内容。<button
+        class="text-button"
+        @click="updateServiceWorker(true)"
+      >
+        刷新应用
+      </button>
     </div>
+    <main class="page-content"><RouterView /></main>
     <nav class="mobile-nav" aria-label="手机导航">
       <RouterLink v-for="item in navigation" :key="item.to" :to="item.to"
         ><AppIcon :name="item.icon" :size="21" /><span>{{ item.label }}</span></RouterLink

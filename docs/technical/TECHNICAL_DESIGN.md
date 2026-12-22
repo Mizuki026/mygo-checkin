@@ -28,10 +28,11 @@ flowchart LR
 
 业务数据统一经过云函数读写，手机端不直接访问业务表。数据库与云函数分别配置访问权限，不假设云函数自动拥有数据库权限。参考：[PG 授权模型](https://docs.cloudbase.net/database/postgresql/authorization-model)、[Node.js 与云函数接入](https://docs.cloudbase.net/database/postgresql/nodejs-cloud-function)。
 
-### MyGO!!!!! 主题改版（待实施）
+### MyGO!!!!! 主题改版（本地已完成）
 
 - 在 `src/style.css` 中用 CSS 变量统一主题色和成员配色，复用现有 Vue 页面与组件。成员配色与出勤状态样式分开，适配手机窄屏下的完整姓名。
-- 本地登录页和 `server/local-seed.ts` 共用 [PRD](../product/PRD.md) 中的默认账号与显示名映射。登录后统一读取接口返回的成员名。
+- `BandBanner` 和 `MemberAvatar` 共用内置 imagegen 生成的五人插画 `public/mygo.webp`，随 PWA 静态资源缓存。头像按角色名匹配[成员代表色](https://gearfaves.com/bang-dream/mygo_color/)，其他姓名显示首字。
+- 本地登录页和 `server/local-seed.ts` 共用 `shared/band.ts` 中的默认名单。登录后统一读取接口返回的成员名。
 - 新库直接使用新默认名。已有本地库按成员 ID 和旧默认名匹配，仅更新 `members.display_name`，保留自定义姓名和历史关联。云端仍按导入配置初始化。数据库结构、接口和后端业务逻辑保持不变。
 
 ## 3. 数据模型
@@ -94,7 +95,7 @@ CloudBase SDK 负责登录及携带登录态调用业务云函数。后端按以
 
 开发入口为 `npm run dev`；本地安装预览使用 `npm run build:local` 和 `npm run start:local`。运行、账号及备份说明见 [README](../../README.md)，云端准备及待验收项见 [CloudBase 部署说明](CLOUDBASE_DEPLOYMENT.md)。
 
-已完成验证：20项后端与存储测试、3项手机浏览器流程测试、类型检查、前后端及本地 PWA 构建、依赖检查（无已知漏洞）。另验证了4种屏幕宽度、Service Worker 控制页面、离线重载与联网恢复、业务 API 不进入离线缓存。
+已完成验证：21项后端与存储测试、4项浏览器流程测试（含旧库改名、窄屏姓名显示和跨页头像匹配）、类型检查、前后端及本地 PWA 构建、依赖检查（无已知漏洞）。另验证了4种屏幕宽度、Service Worker 控制页面、离线重载与联网恢复、业务 API 不进入离线缓存。
 
 云端身份和受限数据库账号、正式手机安装体验、独立私有存储及每日云端备份仍需在部署阶段验收。本地每日备份与恢复已经验证，不能据此视作云端备份已完成。
 

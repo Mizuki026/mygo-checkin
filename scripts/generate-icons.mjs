@@ -9,9 +9,9 @@ try {
       canvas.width = canvas.height = size;
       const context = canvas.getContext('2d');
       context.scale(size / 192, size / 192);
-      context.fillStyle = '#29352d';
+      context.fillStyle = '#147dcc';
       context.fillRect(0, 0, 192, 192);
-      context.strokeStyle = '#f5c261';
+      context.strokeStyle = '#ffffff';
       context.lineWidth = 11;
       context.lineCap = 'round';
       for (const [x, y1, y2] of [

@@ -12,6 +12,7 @@ import {
   today,
   useRefresh,
 } from '../lib/state';
+import MemberAvatar from '../components/MemberAvatar.vue';
 import AppIcon from '../components/AppIcon.vue';
 import RecordEditor from '../components/RecordEditor.vue';
 
@@ -68,9 +69,7 @@ async function save(input: RecordInput & { create: boolean }) {
   <section>
     <div class="page-heading">
       <div>
-        <p class="eyebrow">YOUR DAILY PRACTICE</p>
-        <h1>个人练习<span class="heading-dot">.</span></h1>
-        <p class="muted">一个人的积累，会在合奏时被听见。</p>
+        <h1>个人练习</h1>
       </div>
       <button class="button primary" @click="edit()">
         <AppIcon name="plus" :size="18" />记录练习
@@ -78,11 +77,10 @@ async function save(input: RecordInput & { create: boolean }) {
     </div>
     <div class="practice-overview">
       <div class="practice-note">
-        <span class="little-icon"><AppIcon name="music" :size="24" /></span>
+        <MemberAvatar v-if="currentMember" :name="currentMember.displayName" />
         <div>
-          <p class="eyebrow">ONE DAY AT A TIME</p>
-          <h2>今天，也离好声音近了一点。</h2>
-          <p class="muted small">你的本月练习，在这里慢慢累积。</p>
+          <p class="eyebrow">MY PRACTICE</p>
+          <h2>{{ currentMember?.displayName }}的本月练习</h2>
         </div>
       </div>
       <div class="practice-metrics">
@@ -125,14 +123,7 @@ async function save(input: RecordInput & { create: boolean }) {
     <div v-else class="practice-grid">
       <article v-for="record in visible" :key="record.id" class="practice-card">
         <div class="practice-card-top">
-          <span
-            class="avatar"
-            :class="`tone-${Math.max(
-              0,
-              members.findIndex((member) => member.id === record.memberId),
-            )}`"
-            >{{ nameOf(record.memberId).slice(0, 1) }}</span
-          >
+          <MemberAvatar :name="nameOf(record.memberId)" />
           <div>
             <strong
               >{{ nameOf(record.memberId)
@@ -140,7 +131,8 @@ async function save(input: RecordInput & { create: boolean }) {
                 >我</span
               ></strong
             ><span class="practice-card-date"
-              >{{ dateLabel(record.date) }} · {{ record.date.slice(0, 4) }}</span
+              >{{ dateLabel(record.date) }} · {{ record.date.slice(0, 4)
+              }}<span v-if="record.date === today" class="today-tag">今天</span></span
             >
           </div>
           <button
@@ -159,11 +151,6 @@ async function save(input: RecordInput & { create: boolean }) {
           <span v-for="song in record.songs" :key="song.id" class="song-chip"
             ><AppIcon name="music" :size="12" />{{ song.title }}</span
           >
-        </div>
-        <div class="practice-card-bottom">
-          <span v-if="record.date === today"><i class="status-dot"></i>今天的积累</span
-          ><span v-else>留下一拍，再向前一步。</span
-          ><span class="tiny-wave" aria-hidden="true">▂ ▄ ▆ ▃ ▅</span>
         </div>
       </article>
     </div>

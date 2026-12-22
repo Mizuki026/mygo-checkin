@@ -12,10 +12,15 @@ import {
   today,
   useRefresh,
 } from '../lib/state';
+import BandBanner from '../components/BandBanner.vue';
+import MemberAvatar from '../components/MemberAvatar.vue';
 import AppIcon from '../components/AppIcon.vue';
 import Modal from '../components/Modal.vue';
 import RecordEditor from '../components/RecordEditor.vue';
 
+const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'Asia/Shanghai' });
+const statusText = { present: '已出勤', leave: '已请假', absent: '缺席', upcoming: '待开始' };
+const statusIcon = { present: 'check', leave: 'minus', absent: 'close', upcoming: '' };
 const records = ref<Rehearsal[]>([]);
 const loading = ref(true);
 const error = ref('');
@@ -39,18 +44,11 @@ const monthCount = computed(
 function statusOf(record: Rehearsal, memberId = currentMember.value?.id) {
   return record.attendance.find((attendance) => attendance.memberId === memberId)?.status;
 }
-function statusLabel(record: Rehearsal, memberId = currentMember.value?.id) {
-  const status = statusOf(record, memberId);
-  return status === 'present'
-    ? '已出勤'
-    : status === 'leave'
-      ? '已请假'
-      : record.date > today.value
-        ? '待开始'
-        : '缺席';
-}
 function statusClass(record: Rehearsal, memberId = currentMember.value?.id) {
   return statusOf(record, memberId) || (record.date > today.value ? 'upcoming' : 'absent');
+}
+function statusLabel(record: Rehearsal, memberId = currentMember.value?.id) {
+  return statusText[statusClass(record, memberId)];
 }
 async function load() {
   try {
@@ -103,51 +101,21 @@ async function setStatus(status: AttendanceStatus) {
 </script>
 <template>
   <section>
+    <BandBanner />
     <div class="page-heading">
-      <div>
-        <p class="eyebrow">OUR REHEARSALS</p>
-        <h1>集体排练<span class="heading-dot">.</span></h1>
-        <p class="muted">练过什么、谁在现场，每次都记得。</p>
+      <div class="section-title">
+        <h1>集体排练</h1>
+        <span>本月 {{ monthCount }} 次</span>
       </div>
       <button class="button primary" @click="edit()">
         <AppIcon name="plus" :size="18" />记录排练
       </button>
     </div>
-    <div class="rehearsal-hero">
-      <div class="hero-copy">
-        <span class="hero-kicker"><i class="status-dot"></i> OUR BAND, OUR RHYTHM</span>
-        <h2>一起，把喜欢的歌练好。</h2>
-        <p>从第一次合奏，到下一次更默契。</p>
-        <div class="hero-members">
-          <div class="avatar-stack">
-            <span
-              v-for="(member, index) in members"
-              :key="member.id"
-              class="avatar"
-              :class="`tone-${index}`"
-              >{{ member.displayName.slice(0, 1) }}</span
-            >
-          </div>
-          <span>{{ members.length }}位成员 · 一支乐队</span>
-        </div>
-      </div>
-      <div class="hero-vinyl" aria-hidden="true">
-        <div class="vinyl-disc">
-          <div class="vinyl-center"><AppIcon name="wave" :size="34" /><span>SIDE A</span></div>
-        </div>
-        <span class="vinyl-caption">RECORD. PLAY. REPEAT.</span>
-      </div>
-      <div class="hero-count">
-        <strong>{{ monthCount.toString().padStart(2, '0') }}</strong><span>本月排练记录</span>
-      </div>
-    </div>
     <div class="section-toolbar">
       <div class="segmented" aria-label="排练筛选">
-        <button :class="{ active: filter === 'all' }" @click="filter = 'all'">全部排练</button
-        ><button :class="{ active: filter === 'past' }" @click="filter = 'past'">已发生</button
-        ><button :class="{ active: filter === 'upcoming' }" @click="filter = 'upcoming'">
-          待开始
-        </button>
+        <button :aria-pressed="filter === 'all'" @click="filter = 'all'">全部排练</button
+        ><button :aria-pressed="filter === 'past'" @click="filter = 'past'">已发生</button
+        ><button :aria-pressed="filter === 'upcoming'" @click="filter = 'upcoming'">待开始</button>
       </div>
       <button class="icon-button" aria-label="刷新排练" @click="load">
         <AppIcon name="refresh" :size="18" />
@@ -170,45 +138,62 @@ async function setStatus(status: AttendanceStatus) {
         <button
           class="session-card-button"
           :aria-label="`查看${record.date}的排练`"
+          :aria-description="
+            members
+              .map((member) => member.displayName + ' ' + statusLabel(record, member.id))
+              .join('，')
+          "
           @click="open(record)"
         >
-          <div class="date-tile">
-            <span>{{ Number(record.date.slice(5, 7)) }}月</span
-            ><strong>{{ record.date.slice(8) }}</strong
-            ><span>{{
-              new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(
-                new Date(`${record.date}T12:00:00+08:00`),
-              )
-            }}</span>
-          </div>
+          <time class="date-tile" :datetime="record.date">
+            <strong>{{ record.date.slice(5, 10).replace('-', '.') }}</strong>
+            <span>{{ record.date.slice(0, 4) }} · {{ weekday.format(new Date(record.date)) }}</span>
+          </time>
           <div class="session-body">
-            <div class="session-title">
-              <h3>
-                {{ dateLabel(record.date)
-                }}<span v-if="record.date === today" class="today-tag">今天</span>
-              </h3>
-              <span class="record-year">{{ record.date.slice(0, 4) }}</span>
-            </div>
             <div class="chips">
-              <span v-for="song in record.songs" :key="song.id" class="song-chip"
-                ><AppIcon name="music" :size="12" />{{ song.title }}</span
-              >
+              <span v-if="record.date === today" class="today-tag">今天</span>
+              <span v-for="song in record.songs" :key="song.id" class="song-chip">
+                <AppIcon name="music" :size="14" />{{ song.title }}
+              </span>
             </div>
             <div class="session-meta">
+              <AppIcon name="members" :size="15" />
               <span
                 >{{
                   record.attendance.filter((item) => item.status === 'present').length
-                }}人出勤<span class="meta-divider">/</span
+                }}
+                人出勤</span
+              >
+              <span
                 >{{
                   record.attendance.filter((item) => item.status === 'leave').length
-                }}人请假</span
-              ><span class="creator">{{ nameOf(record.createdBy) }}创建</span>
+                }}
+                人请假</span
+              >
+              <span class="creator">{{ nameOf(record.createdBy) }} 创建</span>
             </div>
+          </div>
+          <div class="roll-call">
+            <span
+              v-for="member in members"
+              :key="member.id"
+              class="attendee"
+              :title="member.displayName + ' · ' + statusLabel(record, member.id)"
+            >
+              <MemberAvatar :name="member.displayName" />
+              <i
+                v-if="statusClass(record, member.id) !== 'upcoming'"
+                :class="statusClass(record, member.id)"
+              >
+                <AppIcon :name="statusIcon[statusClass(record, member.id)]" :size="10" />
+              </i>
+            </span>
           </div>
           <div class="session-end">
             <span class="status-badge" :class="statusClass(record)"
               ><i></i>{{ statusLabel(record) }}</span
-            ><AppIcon name="arrow" :size="19" />
+            >
+            <AppIcon name="arrow" :size="18" />
           </div>
         </button>
       </article>
@@ -248,10 +233,8 @@ async function setStatus(status: AttendanceStatus) {
         <span class="small muted">每位成员自行登记</span>
       </div>
       <div class="attendance-list">
-        <div v-for="(member, index) in members" :key="member.id" class="attendance-row">
-          <span class="avatar" :class="`tone-${index}`">{{
-            member.displayName.slice(0, 1)
-          }}</span><strong
+        <div v-for="member in members" :key="member.id" class="attendance-row">
+          <MemberAvatar :name="member.displayName" /><strong
             >{{ member.displayName
             }}<span v-if="member.id === currentMember?.id" class="me-label">我</span></strong
           ><span class="status-badge" :class="statusClass(selected, member.id)"

@@ -5,7 +5,7 @@ async function login(page: Page, index = 1) {
   await page.getByLabel('账号', { exact: true }).fill(`member${index}`);
   await page.getByLabel('密码', { exact: true }).fill(`BandLocal!0${index}`);
   await page.getByRole('button', { name: '进入排练室' }).click();
-  await expect(page.getByRole('heading', { name: '集体排练.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '集体排练' })).toBeVisible();
 }
 async function addSong(page: Page, title: string) {
   await page.getByLabel('这次一起练了哪些歌').fill(title);
@@ -83,7 +83,7 @@ test('个人练习支持同日多次、修改和按日期查看统计', async ({
 test('刷新保持会话、离线反馈和退出后隐藏业务数据', async ({ page, context }) => {
   await login(page, 4);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '集体排练.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '集体排练' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/mobile-rehearsals.png', fullPage: true });
   await context.setOffline(true);
@@ -102,4 +102,45 @@ test('刷新保持会话、离线反馈和退出后隐藏业务数据', async ({
   await page.getByRole('button', { name: '退出登录' }).click();
   await expect(page.getByRole('heading', { name: '回到我们的排练室' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '手机导航' })).toHaveCount(0);
+});
+
+test('MyGO!!!!! 成员选择、出勤头像和统计姓名在窄屏与桌面一致', async ({ page }) => {
+  const names = ['千早爱音', '长崎素世', '高松灯', '椎名立希', '要乐奈'];
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: 'MyGO!!!!!' })).toBeVisible();
+  await page.locator('.band-photo').evaluate((photo: HTMLImageElement) => photo.decode());
+  await expect(page.locator('.demo-members button')).toHaveText(names);
+  for (const [index, name] of names.entries()) {
+    await page.getByRole('button', { name: '使用' + name + '的体验账号' }).click();
+    await expect(page.getByLabel('账号', { exact: true })).toHaveValue('member' + (index + 1));
+  }
+  await page.getByRole('button', { name: '进入排练室' }).click();
+  await expect(page.locator('.user-name')).toHaveText('要乐奈');
+  await page.getByRole('button', { name: '已发生', exact: true }).click();
+  const record = page.locator('.session-card-button').first();
+  await expect(record.locator('.roll-call .attendee i')).toHaveCount(5);
+  await record.click();
+  for (const [index, name] of names.entries()) {
+    const row = page.locator('.attendance-row').filter({ hasText: name });
+    await expect(row.locator('.avatar')).toHaveClass(new RegExp('character-' + index));
+    await expect(row.locator('.status-badge')).toHaveText(/已出勤|已请假|缺席/);
+  }
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('link', { name: '练习统计' }).click();
+  for (const name of names) {
+    await expect(page.getByRole('rowheader').filter({ hasText: name })).toHaveCount(2);
+  }
+  expect(
+    await page
+      .locator('.table-member')
+      .evaluateAll((cells) => cells.every((cell) => cell.scrollWidth <= cell.clientWidth)),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page
+    .getByRole('navigation', { name: '主导航' })
+    .getByRole('link', { name: '个人练习' })
+    .click();
+  await expect(page.getByRole('heading', { name: '要乐奈的本月练习' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '手机导航' })).not.toBeVisible();
 });

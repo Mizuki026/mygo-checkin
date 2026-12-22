@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 275" preserveAspectRatio="none">
+  <defs>
+    <path id="star" d="M0 -12Q.8 -1 9 0Q1 1 0 12Q-1 1 -9 0Q-1 -1 0 -12Z"/>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#218ed4" opacity=".3"/>
+    </pattern>
+  </defs>
+  <path fill="url(#dots)" d="M0 150L56 275H0ZM282 275l140 -48 -25 48Z M230 0h100l-95 35Z"/>
+  <g fill="white">
+    <path opacity=".8" d="M0 250Q137 193 450 232Q157 198 0 261ZM0 72L155 0H134ZM938 275L1120 245V249Z"/>
+    <path opacity=".6" d="M0 264Q142 190 385 236Q155 194 5 275H0ZM342 0L65 89 321 0ZM1044 275L1120 247V256Z"/>
+    <use href="#star" x="82" y="27"/><use href="#star" x="344" y="179"/><use href="#star" x="1094" y="42"/>
+    <circle cx="375" cy="35" r="4"/><circle cx="31" cy="217" r="5"/>
+  </g>
+  <g fill="#35a9de" opacity=".7">
+    <use href="#star" x="52" y="176"/><use href="#star" x="278" y="41"/>
+    <circle cx="24" cy="203" r="2"/><circle cx="46" cy="158" r="2"/>
+    <circle cx="249" cy="45" r="2.5"/><circle cx="310" cy="204" r="2.5"/>
+  </g>
+</svg>

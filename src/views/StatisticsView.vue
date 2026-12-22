@@ -4,6 +4,7 @@ import type { Statistics } from '../../shared/contracts';
 import { monthRange } from '../../shared/contracts';
 import { api, messageOf } from '../lib/api';
 import { currentMember, members, nameOf, today, useRefresh } from '../lib/state';
+import MemberAvatar from '../components/MemberAvatar.vue';
 import AppIcon from '../components/AppIcon.vue';
 
 const month = ref(today.value.slice(0, 7));
@@ -61,9 +62,7 @@ function applyRange() {
   <section>
     <div class="page-heading">
       <div>
-        <p class="eyebrow">SMALL STEPS, REAL PROGRESS</p>
-        <h1>练习统计<span class="heading-dot">.</span></h1>
-        <p class="muted">看看我们一起走了多远。</p>
+        <h1>练习统计</h1>
       </div>
       <button class="icon-button bordered" aria-label="刷新统计" :disabled="loading" @click="load">
         <AppIcon name="refresh" />
@@ -105,7 +104,7 @@ function applyRange() {
           <span class="summary-caption">未来排练不计入</span>
         </div>
         <div class="summary-card">
-          <span class="summary-icon peach"><AppIcon name="music" :size="24" /></span>
+          <span class="summary-icon solo"><AppIcon name="music" :size="24" /></span>
           <div>
             <p>全员个人练习</p>
             <strong>{{ totalPractice }}<small>次</small></strong>
@@ -116,7 +115,7 @@ function applyRange() {
       <section class="data-panel">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">SHOWING UP TOGETHER</p>
+            <p class="eyebrow">ATTENDANCE</p>
             <h2>集体排练出勤</h2>
           </div>
           <span class="muted small">共{{ members.length }}位成员</span>
@@ -128,17 +127,14 @@ function applyRange() {
                 <th scope="col">成员</th>
                 <th scope="col"><i class="legend-dot green"></i>出勤</th>
                 <th scope="col"><i class="legend-dot amber"></i>请假</th>
-                <th scope="col"><i class="legend-dot gray"></i>缺席</th>
+                <th scope="col"><i class="legend-dot missed"></i>缺席</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, index) in data.members" :key="row.memberId">
+              <tr v-for="row in data.members" :key="row.memberId">
                 <th scope="row">
                   <span class="table-member"
-                    ><span class="avatar small-avatar" :class="`tone-${index}`">{{
-                      nameOf(row.memberId).slice(0, 1)
-                    }}</span
-                    >{{ nameOf(row.memberId)
+                    ><MemberAvatar :name="nameOf(row.memberId)" />{{ nameOf(row.memberId)
                     }}<span v-if="row.memberId === currentMember?.id" class="me-label"
                       >我</span
                     ></span
@@ -156,7 +152,7 @@ function applyRange() {
       <section class="data-panel">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">EVERY LITTLE PRACTICE COUNTS</p>
+            <p class="eyebrow">PRACTICE</p>
             <h2>个人练习积累</h2>
           </div>
           <AppIcon name="wave" :size="25" />
@@ -172,13 +168,10 @@ function applyRange() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, index) in data.members" :key="row.memberId">
+              <tr v-for="row in data.members" :key="row.memberId">
                 <th scope="row">
                   <span class="table-member"
-                    ><span class="avatar small-avatar" :class="`tone-${index}`">{{
-                      nameOf(row.memberId).slice(0, 1)
-                    }}</span
-                    >{{ nameOf(row.memberId)
+                    ><MemberAvatar :name="nameOf(row.memberId)" />{{ nameOf(row.memberId)
                     }}<span v-if="row.memberId === currentMember?.id" class="me-label"
                       >我</span
                     ></span
@@ -197,7 +190,7 @@ function applyRange() {
         <div class="panel-heading">
           <div>
             <p class="eyebrow">ON REPEAT</p>
-            <h2>每首歌，练了几次</h2>
+            <h2>单曲练习次数</h2>
           </div>
           <label class="inline-select"
             ><span class="sr-only">查看哪位成员的歌曲统计</span
