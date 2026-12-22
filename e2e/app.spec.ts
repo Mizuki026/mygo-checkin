@@ -109,7 +109,25 @@ test('MyGO!!!!! 成员选择、出勤头像和统计姓名在窄屏与桌面一�
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/');
   await expect(page.getByRole('img', { name: 'MyGO!!!!!' })).toBeVisible();
-  await page.locator('.band-photo').evaluate((photo: HTMLImageElement) => photo.decode());
+  const banner = page.locator('.band-photo');
+  const artwork = await banner.evaluate(async (photo: HTMLImageElement) => {
+    await photo.decode();
+    return photo.currentSrc;
+  });
+  await expect(page.locator('.band-caption')).toBeVisible();
+  const portraits = await page.locator('.demo-members .portrait').evaluateAll((avatars) =>
+    avatars.map((avatar) => {
+      const style = getComputedStyle(avatar);
+      return { image: style.backgroundImage, position: style.backgroundPosition };
+    }),
+  );
+  expect(portraits).toHaveLength(5);
+  expect(new Set(portraits.map((p) => p.position)).size).toBe(5);
+  for (const portrait of portraits) expect(portrait.image).toContain(artwork);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator('.band-caption')).toBeHidden();
+  await expect(banner).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 760 });
   await expect(page.locator('.demo-members button')).toHaveText(names);
   for (const [index, name] of names.entries()) {
     await page.getByRole('button', { name: '使用' + name + '的体验账号' }).click();

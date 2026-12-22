@@ -5,11 +5,12 @@
       src="/mygo.webp"
       width="2172"
       height="724"
-      alt=""
+      alt="MyGO!!!!!"
+      aria-description="就算迷路，也要一起前进。"
       fetchpriority="high"
     />
-    <div class="band-caption">
-      <svg viewBox="0 0 332 100" role="img" aria-label="MyGO!!!!!" class="wordmark">
+    <div class="band-caption" aria-hidden="true">
+      <svg viewBox="0 0 332 100" class="wordmark">
         <defs>
           <linearGradient id="blue-ink" x1="0" x2="0.45" y1="0" y2="1">
             <stop stop-color="#1765a2" />
