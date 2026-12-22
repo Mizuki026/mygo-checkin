@@ -28,6 +28,12 @@ flowchart LR
 
 业务数据统一经过云函数读写，手机端不直接访问业务表。数据库与云函数分别配置访问权限，不假设云函数自动拥有数据库权限。参考：[PG 授权模型](https://docs.cloudbase.net/database/postgresql/authorization-model)、[Node.js 与云函数接入](https://docs.cloudbase.net/database/postgresql/nodejs-cloud-function)。
 
+### MyGO!!!!! 主题改版（待实施）
+
+- 在 `src/style.css` 中用 CSS 变量统一主题色和成员配色，复用现有 Vue 页面与组件。成员配色与出勤状态样式分开，适配手机窄屏下的完整姓名。
+- 本地登录页和 `server/local-seed.ts` 共用 [PRD](../product/PRD.md) 中的默认账号与显示名映射。登录后统一读取接口返回的成员名。
+- 新库直接使用新默认名。已有本地库按成员 ID 和旧默认名匹配，仅更新 `members.display_name`，保留自定义姓名和历史关联。云端仍按导入配置初始化。数据库结构、接口和后端业务逻辑保持不变。
+
 ## 3. 数据模型
 
 | 表                | 主要字段                              | 关键约束                                            |
