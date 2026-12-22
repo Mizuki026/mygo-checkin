@@ -57,10 +57,19 @@ test('本地数据库关闭重启后保留记录，不重复初始化，并生�
     await seedLocal(database);
     const service = new BandService(database);
     const id = randomUUID();
+    const titles = (record: { songs: { title: string }[] }) =>
+      record.songs.map((song) => song.title);
+    expect((await service.rehearsals()).map(titles)).toEqual([
+      ['春日影', '壱雫空'],
+      ['春日影', '迷星叫', '壱雫空'],
+      ['迷星叫', '壱雫空'],
+    ]);
+    expect((await service.practices()).map(titles)).toEqual(Array(3).fill(['春日影', '迷星叫']));
+    expect((await service.bootstrap(localAccounts[0]!)).songs).toHaveLength(3);
     await service.saveRecord('practice', localAccounts[0]!, {
       id,
       date: '2026-12-21',
-      songs: ['重启后的练习'],
+      songs: ['重启后的练习', '平凡之路'],
       create: true,
     });
     const count = (await service.practices()).length;
@@ -74,7 +83,7 @@ test('本地数据库关闭重启后保留记录，不重复初始化，并生�
     await seedLocal(database);
     const after = await new BandService(database).practices();
     expect(after).toHaveLength(count);
-    expect(after.find((record) => record.id === id)?.songs[0]?.title).toBe('重启后的练习');
+    expect(titles(after.find((record) => record.id === id)!)).toEqual(['重启后的练习', '平凡之路']);
     await mkdir(`${dataDir}-backups`, { recursive: true });
     for (let index = 1; index <= 8; index++)
       await writeFile(join(`${dataDir}-backups`, `band-2020-01-0${index}.json`), '{}');

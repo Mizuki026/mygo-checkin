@@ -61,7 +61,7 @@ export async function seedLocal(database: Database): Promise<void> {
   await service.saveRecord('rehearsal', owner, {
     id: recentId,
     date: daysAgo(1),
-    songs: ['平凡之路', '海阔天空', '夜空中最亮的星'],
+    songs: ['春日影', '迷星叫', '壱雫空'],
     create: true,
   });
   for (const account of localAccounts.slice(0, 4))
@@ -72,20 +72,20 @@ export async function seedLocal(database: Database): Promise<void> {
   await service.saveRecord('rehearsal', owner, {
     id: randomUUID(),
     date: daysAgo(6),
-    songs: ['海阔天空', '倔强'],
+    songs: ['迷星叫', '壱雫空'],
     create: true,
   });
   await service.saveRecord('rehearsal', owner, {
     id: randomUUID(),
     date: daysAgo(-2),
-    songs: ['平凡之路', '倔强'],
+    songs: ['春日影', '壱雫空'],
     create: true,
   });
   for (const account of localAccounts.slice(0, 3))
     await service.saveRecord('practice', account, {
       id: randomUUID(),
       date: daysAgo(0),
-      songs: ['平凡之路', '海阔天空'],
+      songs: ['春日影', '迷星叫'],
       create: true,
     });
 }
