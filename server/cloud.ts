@@ -7,9 +7,7 @@ const rpc = createBusinessRpc({
   apiKey: process.env.CLOUDBASE_APIKEY,
 });
 
-export async function main(
-  event: unknown,
-  context: Parameters<ReturnType<typeof app.auth>['getAuthContext']>[0],
-) {
-  return handleCloudRequest(event, async () => (await app.auth().getAuthContext(context)).uid, rpc);
+export async function main(event: unknown) {
+  // V2 由 SDK 从当前请求的运行时上下文读取身份，不解析旧版 SCF context。
+  return handleCloudRequest(event, async () => app.auth().getUserInfo().uid, rpc);
 }

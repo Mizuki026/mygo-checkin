@@ -5,14 +5,16 @@
 ## 1. 当前进度与边界
 
 - 云环境、用户名密码登录及5个成员账号已创建，已有成员初始化成功，用户 ID 按字符串保存。
-- 已验证其中1个账号可通过固定版本的 CloudBase JS SDK 登录，UID 与业务成员匹配。Publishable Key 在本地 `.env`，未提交 Git。
+- 已验证5个账号均可通过固定版本的 CloudBase JS SDK 登录并调用云函数，返回成员身份分别与名单匹配。Publishable Key 在本地 `.env`，未提交 Git。
 - 云端诊断已确认 `anon`、`authenticated` 存在，SSL 为 `off`。SQL 编辑器预检查提示不能替代实际角色查询。
 - HTTPS 改版已实现并生成部署文件，覆盖固定业务动作、事务、权限、HTTP 错误和 HTTPS 备份。本地验证与云端部署分别验收。
 - 云端已执行 HTTPS 升级 SQL。控制台权限检查显示 `anon`、`authenticated` 的业务 RPC、备份 RPC 和业务 schema 访问权均为 `false`；`service_role` 的两项 RPC 执行权为 `true`，业务 schema 访问权为 `false`，符合通过 SECURITY DEFINER 包装访问的设计。
 - CLI 已经由用户完成网页授权。写入前的只读查询确认引擎为 `opa`，自定义策略和单独的平台注入策略均为空，原状态保存在 Git 忽略的 `.local/cloudbase-policy-before.json`。现已通过 CLI 写入项目策略，回读确认 `configured=true` 且内容与 `dist-deploy/band-api.rego` 一致，回读结果保存在 `.local/cloudbase-policy-after.json`。平台默认策略仍参与鉴权。
-- 真实云端未登录 `band-api` 请求已被新规则拒绝，带有 `band-api requires a signed-in user` 原因。使用 Publishable Key 直接调用业务及备份 RPC 均返回403，并命中 `band RPC requires a backend credential` 规则。已登录用户和服务端成功调用仍待云函数部署后验证。
-- 本次37项后端测试、6项 OPA 策略用例、4项手机浏览器流程及生产构建通过。首次浏览器回归的一次点击超时，在单独复现与全量重跑中均未再出现。SDK 分块仍有体积提示。
-- 云函数部署、服务端 RPC 成功调用、五人完整业务流程、手机 PWA 和自动异机备份尚待验证。当前不视为正式上线。
+- `band-api` 已通过 CLI 部署到上海环境，Node.js 24.11、入口 `index.main`、超时30秒、内存1024MB。专用服务端 API Key `band-api-runtime` 已创建，并通过私有配置注入 `CLOUDBASE_APIKEY`。密钥及部署配置只保存在 Git 忽略的 `.local/`，包含密钥的文件已限制为当前 Windows 用户访问。
+- 已登录调用真实云函数成功读取五位成员、三首歌曲、排练、个人练习和统计。V2 入口通过 SDK `getUserInfo()` 读取当前请求身份，修复旧版 SCF context 解析在真实环境中失败的问题。验证过程没有写入虚构业务记录。
+- 部署后复查无凭证函数调用返回401。此前带 Publishable Key 的未登录函数调用被 OPA 拒绝；当前使用 Publishable Key 直接调用业务及备份 RPC 均返回403，并命中 `band RPC requires a backend credential` 规则。
+- 39项后端测试与类型检查通过，新增两项 V2 入口身份回归测试。完整部署包解压到仓库外可独立加载，包含锁定的生产依赖，前端产物与函数入口未包含服务端密钥。此前6项 OPA 策略用例、4项手机浏览器流程及生产构建通过，SDK 分块仍有体积提示。
+- 前端静态资源尚未发布。五人完整写入流程、手机 PWA 和自动异机备份尚待验证，当前不视为正式上线。
 
 ## 2. 生成部署文件
 
@@ -32,10 +34,10 @@ npm run cloud:prepare -- .local/members.json
 | --------------------- | ---------------------------------------------------------------------------------- |
 | `cloudbase-https.sql` | 自动应用未执行的迁移，保留原成员 ID 和历史记录，安装业务与备份 RPC、配置数据库权限 |
 | `band-api.rego`       | 云函数与 RPC 的 OPA 策略，使用 Rego v1                                             |
-| `band-api.zip`        | 普通云函数，根目录含 `index.js` 与 `package.json`，Windows 下自动生成              |
+| `band-api.zip`        | 普通云函数，含入口、清单、锁文件与 `node_modules/`，Windows 下自动生成             |
 | `web.zip`             | 前端静态资源，根目录含 `index.html`，Windows 下自动生成                            |
 
-非 Windows 环境可分别将 `dist-cloud/` 和 `dist/` 的内容压缩，保持文件位于 ZIP 根目录。后续统一使用新版部署 SQL，旧 `.local/cloudbase-init.sql` 不作为 HTTPS 改版部署入口。
+生成脚本使用 `deployment/band-api/package-lock.json` 锁定函数生产依赖，先执行 `npm ci --omit=dev` 再打包。Node.js 22及以上不支持云端自动安装依赖，部署时关闭该选项。非 Windows 环境可分别将 `dist-cloud/` 和 `dist/` 的内容压缩，保持文件位于 ZIP 根目录。后续统一使用新版部署 SQL，旧 `.local/cloudbase-init.sql` 不作为 HTTPS 改版部署入口。
 
 ## 3. 第一步，执行数据库升级 SQL
 
@@ -71,27 +73,37 @@ npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy set --file dist-dep
 
 本项目通过 SDK 调用普通云函数，不为它额外绑定 HTTP 网关路由。若以后绑定路由，需要同时补充该路由的访问策略。平台默认策略与用户策略共同生效，只有 `default allow=false` 并不能收紧平台默认放行，必须保留文件中的显式 `deny`。
 
-在「云函数 / 托管」中新建普通云函数。
+本环境的函数与服务端密钥已经部署完成，无需再次创建。下表保留为控制台核对或重新部署时的配置。
 
-| 配置         | 取值                                                                           |
-| ------------ | ------------------------------------------------------------------------------ |
-| 名称         | `band-api`                                                                     |
-| 类型         | 普通云函数，通过 SDK 调用                                                      |
-| 运行时       | Node.js 24，云函数 V2 使用平台支持的24版本                                     |
-| 入口         | `index.main`                                                                   |
-| 超时         | 30秒，代码的 HTTPS 请求超时为12秒                                              |
-| 上传文件     | `dist-deploy/band-api.zip`                                                     |
-| 依赖         | 在云端安装 ZIP 中 `package.json` 声明的 `@cloudbase/node-sdk`，部署包无需 `pg` |
-| API Key 设置 | 开启并选择本环境的服务端 API Key，平台注入 `CLOUDBASE_APIKEY`                  |
-| 环境 ID      | 优先读取平台 `TCB_ENV`，平台未注入时设置 `CLOUDBASE_ENV_ID`                    |
+| 配置       | 取值                                                             |
+| ---------- | ---------------------------------------------------------------- |
+| 名称       | `band-api`                                                       |
+| 类型       | 普通云函数，通过 SDK 调用                                        |
+| 运行时     | Node.js 24，云函数 V2 使用平台支持的24版本                       |
+| 入口       | `index.main`                                                     |
+| 超时       | 30秒，代码的 HTTPS 请求超时为12秒                                |
+| 内存       | 1024MB                                                           |
+| 上传文件   | `dist-deploy/band-api.zip`                                       |
+| 依赖       | 包内包含生产 `node_modules/`，关闭云端安装依赖                   |
+| 服务端凭证 | `CLOUDBASE_APIKEY` 已配置为专用服务端 API Key `band-api-runtime` |
+| 环境 ID    | 优先读取平台 `TCB_ENV`，平台未注入时设置 `CLOUDBASE_ENV_ID`      |
 
-服务端 API Key 与前端 Publishable Key 是不同凭证，选择服务端 API Key。无需填写 `PGHOST`、`PGUSER`、`PGPASSWORD` 或关闭 TLS 校验。
+本次通过 CLI 的函数环境变量配置注入服务端凭证。控制台也可使用「API Key 设置」选择服务端密钥并由平台注入同名变量，最终以运行时 `CLOUDBASE_APIKEY` 为准。服务端 API Key 与前端 Publishable Key 是不同凭证。无需填写 `PGHOST`、`PGUSER`、`PGPASSWORD` 或关闭 TLS 校验。不要将 `.local/cloudbase-runtime-key.json` 或 `.local/cloudbaserc.runtime.json` 发到聊天、提交 Git 或上传到静态网站。
+
+维护者在当前本机重新打包并更新函数时，可复用已有私有配置。
+
+```powershell
+npm run cloud:prepare -- .local/members.json
+npx --yes --package @cloudbase/cli@3.10.1 tcb fn deploy band-api --config-file .local/cloudbaserc.runtime.json --dir dist-cloud --install-dependency false -e mygo-checkin-d5g0w7h82b8963a34 --force
+```
+
+用户身份使用当前 SDK 的 `app.auth().getUserInfo().uid`，每次请求重新读取，不在模块初始化时缓存，不从客户端请求体取得。参考 [Node.js 身份接口](https://docs.cloudbase.net/api-reference/webv3/authentication#getuserinfo)。
 
 参考 [云函数 V2](https://docs.cloudbase.net/cloud-function/v2)、[环境变量](https://docs.cloudbase.net/cloud-function/v2/env-vars)、[OPA 配置](https://docs.cloudbase.net/database/postgresql/opa-policy)。
 
 ## 5. 第三步，发布前端
 
-在「静态网站托管」上传 `web.zip` 的内容。根目录应为 `index.html` 与 `assets/` 等文件，配置前端路由回退到 `/index.html`。若平台上传入口不支持 ZIP，解压后上传 `dist/` 中全部文件。
+在「静态网站托管 → 文件管理」上传已经构建好的文件，选择 `dist/` 中全部内容，或先解压 `dist-deploy/web.zip` 再上传其中全部内容。上传后的根目录直接包含 `index.html` 与 `assets/`，不要多包一层 `dist/` 或将 ZIP 本身当成网页文件。配置前端路由回退到 `/index.html`。参考 [静态托管快速开始](https://docs.cloudbase.net/hosting/quick-start)。
 
 在 HTTP 网关的跨域设置中核对实际网页 Origin。本地生产预览用 `npm run preview`，默认 `127.0.0.1:4173`，正式网页则使用其实际域名。当前环境已验证本地4173端口的登录接口 OPTIONS 预检，完整浏览器请求仍需上线后验证。
 

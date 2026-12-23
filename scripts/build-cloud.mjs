@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 await mkdir('dist-cloud', { recursive: true });
@@ -30,4 +30,5 @@ await writeFile(
     2,
   ) + '\n',
 );
+await copyFile('deployment/band-api/package-lock.json', 'dist-cloud/package-lock.json');
 console.log('CloudBase 云函数产物：dist-cloud/index.js（入口 index.main）');
