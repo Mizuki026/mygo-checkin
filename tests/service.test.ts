@@ -129,28 +129,18 @@ describe('写入与一致性', () => {
     expect((await database.query('SELECT id FROM app.songs')).rows).toHaveLength(2);
   });
   test('歌曲写入失败时主记录和前面的歌曲一并回滚', async () => {
-    let writes = 0;
-    const failingDatabase: Database = {
-      ...database,
-      transaction: (work) =>
-        database.transaction((client) =>
-          work({
-            ...client,
-            query: async (sql, values) => {
-              if (sql.includes('INSERT INTO app.practice_songs') && ++writes === 2)
-                throw new Error('模拟关联写入失败');
-              return client.query(sql, values);
-            },
-          }),
-        ),
-    };
-    await expect(
-      new BandService(failingDatabase).saveRecord(
-        'practice',
-        one!,
-        record('2026-12-20', ['第一首', '第二首']),
-      ),
-    ).rejects.toThrow('模拟关联写入失败');
+    await database.exec(`CREATE FUNCTION app.fail_second_song() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.position = 1 THEN RAISE EXCEPTION '模拟关联写入失败'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER fail_second_song BEFORE INSERT ON app.practice_songs FOR EACH ROW EXECUTE FUNCTION app.fail_second_song();`);
+    try {
+      await expect(
+        service.saveRecord('practice', one!, record('2026-12-20', ['第一首', '第二首'])),
+      ).rejects.toThrow('模拟关联写入失败');
+    } finally {
+      await database.exec(
+        'DROP TRIGGER fail_second_song ON app.practice_songs; DROP FUNCTION app.fail_second_song();',
+      );
+    }
     expect(await service.practices()).toHaveLength(0);
     expect((await database.query('SELECT id FROM app.songs')).rows).toHaveLength(0);
   });

@@ -16,6 +16,24 @@ export interface Backup {
   tables: Record<(typeof backupTables)[number], Record<string, unknown>[]>;
 }
 
+export const backupSchema = z
+  .object({
+    version: z.literal(1),
+    createdAt: z.iso.datetime(),
+    tables: z
+      .object({
+        members: z.array(z.record(z.string(), z.unknown())),
+        songs: z.array(z.record(z.string(), z.unknown())),
+        rehearsals: z.array(z.record(z.string(), z.unknown())),
+        rehearsal_songs: z.array(z.record(z.string(), z.unknown())),
+        attendance: z.array(z.record(z.string(), z.unknown())),
+        practices: z.array(z.record(z.string(), z.unknown())),
+        practice_songs: z.array(z.record(z.string(), z.unknown())),
+      })
+      .strict(),
+  })
+  .strict();
+
 export async function exportBackup(database: Database): Promise<Backup> {
   return database.transaction(async (client) => {
     await client.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -26,14 +44,7 @@ export async function exportBackup(database: Database): Promise<Backup> {
   });
 }
 export async function restoreBackup(database: Database, input: unknown): Promise<void> {
-  const parsed = z
-    .object({
-      version: z.literal(1),
-      createdAt: z.iso.datetime(),
-      tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
-    })
-    .strict()
-    .parse(input);
+  const parsed = backupSchema.parse(input);
   const columns: Record<(typeof backupTables)[number], string[]> = {
     members: ['id', 'auth_user_id', 'display_name'],
     songs: ['id', 'title', 'normalized_title'],

@@ -1,22 +1,7 @@
-import { z } from 'zod';
 import type { ApiResponse } from '../shared/contracts.js';
 import { AppError, errorResponse } from './errors.js';
 import { BandService } from './service.js';
-
-const request = z
-  .object({
-    action: z.enum([
-      'bootstrap',
-      'rehearsals.list',
-      'rehearsals.save',
-      'attendance.set',
-      'practices.list',
-      'practices.save',
-      'statistics',
-    ]),
-    data: z.unknown().optional(),
-  })
-  .strict();
+import { parseRequest } from './validation.js';
 
 export async function handleApi(
   service: BandService,
@@ -25,9 +10,7 @@ export async function handleApi(
 ): Promise<ApiResponse<unknown>> {
   try {
     const member = await service.member(authUserId);
-    const parsed = request.safeParse(input);
-    if (!parsed.success) throw new AppError('INVALID_INPUT', '请求内容不正确。');
-    const { action, data } = parsed.data;
+    const { action, data } = parseRequest(input);
     let result: unknown;
     switch (action) {
       case 'bootstrap':

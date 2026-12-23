@@ -16,6 +16,7 @@ __pycache__/
 # 本地数据库、测试与云函数产物
 .local/
 dist-cloud/
+dist-deploy/
 dist-local/
 playwright-report/
 test-results/

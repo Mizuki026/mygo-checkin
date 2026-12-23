@@ -7,9 +7,9 @@ await build({
   outfile: 'dist-cloud/index.js',
   bundle: true,
   platform: 'node',
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
-  external: ['pg', '@cloudbase/node-sdk'],
+  external: ['@cloudbase/node-sdk'],
   sourcemap: false,
 });
 const root = JSON.parse(await readFile('package.json', 'utf8'));
@@ -22,7 +22,6 @@ await writeFile(
       private: true,
       main: 'index.js',
       dependencies: {
-        pg: root.dependencies.pg,
         '@cloudbase/node-sdk': root.dependencies['@cloudbase/node-sdk'],
       },
       overrides: { axios: root.overrides.axios },
