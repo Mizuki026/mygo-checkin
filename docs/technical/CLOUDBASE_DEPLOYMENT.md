@@ -8,10 +8,11 @@
 - 已验证其中1个账号可通过固定版本的 CloudBase JS SDK 登录，UID 与业务成员匹配。Publishable Key 在本地 `.env`，未提交 Git。
 - 云端诊断已确认 `anon`、`authenticated` 存在，SSL 为 `off`。SQL 编辑器预检查提示不能替代实际角色查询。
 - HTTPS 改版已实现并生成部署文件，覆盖固定业务动作、事务、权限、HTTP 错误和 HTTPS 备份。本地验证与云端部署分别验收。
-- 云端已执行 HTTPS 升级 SQL。控制台权限检查显示 `anon`、`authenticated` 的业务 RPC、备份 RPC 和业务 schema 访问权均为 `false`；`service_role` 的两项 RPC 执行权为 `true`，业务 schema 访问权为 `false`，符合通过 SECURITY DEFINER 包装访问的设计。下一步配置 OPA 和云函数。
-- CLI 已经由用户完成网页授权。实际只读查询确认环境的鉴权引擎为 `opa`，自定义策略和单独的平台注入策略均为 `configured=false`，Rego 内容均为空。结果保存在 Git 忽略的 `.local/cloudbase-policy-before.json`，尚未写入项目策略。平台默认策略不包含在上述两份空结果中，不能据此认定鉴权关闭。
+- 云端已执行 HTTPS 升级 SQL。控制台权限检查显示 `anon`、`authenticated` 的业务 RPC、备份 RPC 和业务 schema 访问权均为 `false`；`service_role` 的两项 RPC 执行权为 `true`，业务 schema 访问权为 `false`，符合通过 SECURITY DEFINER 包装访问的设计。
+- CLI 已经由用户完成网页授权。写入前的只读查询确认引擎为 `opa`，自定义策略和单独的平台注入策略均为空，原状态保存在 Git 忽略的 `.local/cloudbase-policy-before.json`。现已通过 CLI 写入项目策略，回读确认 `configured=true` 且内容与 `dist-deploy/band-api.rego` 一致，回读结果保存在 `.local/cloudbase-policy-after.json`。平台默认策略仍参与鉴权。
+- 真实云端未登录 `band-api` 请求已被新规则拒绝，带有 `band-api requires a signed-in user` 原因。使用 Publishable Key 直接调用业务及备份 RPC 均返回403，并命中 `band RPC requires a backend credential` 规则。已登录用户和服务端成功调用仍待云函数部署后验证。
 - 本次37项后端测试、6项 OPA 策略用例、4项手机浏览器流程及生产构建通过。首次浏览器回归的一次点击超时，在单独复现与全量重跑中均未再出现。SDK 分块仍有体积提示。
-- 真实云端 RPC、函数授权、五人完整业务流程、手机 PWA 和自动异机备份尚待部署验证。当前不视为正式上线。
+- 云函数部署、服务端 RPC 成功调用、五人完整业务流程、手机 PWA 和自动异机备份尚待验证。当前不视为正式上线。
 
 ## 2. 生成部署文件
 
@@ -60,7 +61,7 @@ npm run cloud:prepare -- .local/members.json
 npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy get -e mygo-checkin-d5g0w7h82b8963a34 --scope all --json
 ```
 
-实际结果已确认自定义策略为空。部署时可使用下列写入命令，当前只读查询阶段尚未执行。若环境已有其他业务策略，先合并到同一个 `authz.user` 包，不能直接覆盖。
+本次在确认原自定义策略为空后已完成写入和回读校验，下列命令保留为后续部署的复现步骤。若环境已有其他业务策略，先合并到同一个 `authz.user` 包，不能直接覆盖。
 
 ```powershell
 npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy set --file dist-deploy/band-api.rego -e mygo-checkin-d5g0w7h82b8963a34
