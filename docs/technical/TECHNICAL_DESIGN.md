@@ -28,6 +28,10 @@ flowchart LR
 
 业务数据统一经过云函数读写，手机端不直接访问业务表。数据库与云函数分别配置访问权限，不假设云函数自动拥有数据库权限。参考：[PG 授权模型](https://docs.cloudbase.net/database/postgresql/authorization-model)、[Node.js 与云函数接入](https://docs.cloudbase.net/database/postgresql/nodejs-cloud-function)。
 
+### 部署兼容检查
+
+当前免费微型实例的云端诊断显示 SSL 为 `off`，官方文档说明仅标准规格支持 SSL。因此现有 `pg` + TLS 实现尚不能原样部署到这个环境。下一步接入路线待确认。保留微型实例需要适配 HTTPS 数据库接口，并对多表写入使用受限业务 RPC，在云端验证原子性、记录所有权和成员身份。保留现有直连实现需要先确认标准规格的持续费用及网络连接条件。已创建的账号和业务数据保留，尚未执行付费升级。参考：[数据库实例能力](https://docs.cloudbase.net/database/postgresql/database-management)。
+
 ### MyGO!!!!! 主题改版（本地已完成）
 
 - 在 `src/style.css` 中用 CSS 变量统一主题色和成员配色，复用现有 Vue 页面与组件。成员配色与出勤状态样式分开，适配手机窄屏下的完整姓名。
