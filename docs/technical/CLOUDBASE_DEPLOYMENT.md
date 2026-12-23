@@ -9,6 +9,7 @@
 - 云端诊断已确认 `anon`、`authenticated` 存在，SSL 为 `off`。SQL 编辑器预检查提示不能替代实际角色查询。
 - HTTPS 改版已实现并生成部署文件，覆盖固定业务动作、事务、权限、HTTP 错误和 HTTPS 备份。本地验证与云端部署分别验收。
 - 云端已执行 HTTPS 升级 SQL。控制台权限检查显示 `anon`、`authenticated` 的业务 RPC、备份 RPC 和业务 schema 访问权均为 `false`；`service_role` 的两项 RPC 执行权为 `true`，业务 schema 访问权为 `false`，符合通过 SECURITY DEFINER 包装访问的设计。下一步配置 OPA 和云函数。
+- CLI 已经由用户完成网页授权。实际只读查询确认环境的鉴权引擎为 `opa`，自定义策略和单独的平台注入策略均为 `configured=false`，Rego 内容均为空。结果保存在 Git 忽略的 `.local/cloudbase-policy-before.json`，尚未写入项目策略。平台默认策略不包含在上述两份空结果中，不能据此认定鉴权关闭。
 - 本次37项后端测试、6项 OPA 策略用例、4项手机浏览器流程及生产构建通过。首次浏览器回归的一次点击超时，在单独复现与全量重跑中均未再出现。SDK 分块仍有体积提示。
 - 真实云端 RPC、函数授权、五人完整业务流程、手机 PWA 和自动异机备份尚待部署验证。当前不视为正式上线。
 
@@ -51,7 +52,21 @@ npm run cloud:prepare -- .local/members.json
 
 ## 4. 第二步，配置 OPA 和云函数
 
-先在控制台找到「鉴权策略」，将 `band-api.rego` 配置到用户策略的语法模式。包名为 `authz.user`。若已有业务策略，应合并到同一包，避免覆盖其他规则。此文件允许已登录用户调用 `band-api`，明确拒绝访客访问，以及客户端直接调用业务/备份 RPC。函数内和数据库内仍会检查5人成员白名单。
+当前控制台截图中的 HTTP 网关和环境管理均未提供「鉴权策略」入口，因此使用官方 CLI 管理，避免继续按未经确认的菜单指引操作。CLI 3.10.1 有多个可执行入口，使用 `--package` 显式指定 `tcb`，直接运行 `npx @cloudbase/cli` 可能报无法确定执行入口。
+
+登录后按环境 ID 只读查询现有策略。
+
+```powershell
+npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy get -e mygo-checkin-d5g0w7h82b8963a34 --scope all --json
+```
+
+实际结果已确认自定义策略为空。部署时可使用下列写入命令，当前只读查询阶段尚未执行。若环境已有其他业务策略，先合并到同一个 `authz.user` 包，不能直接覆盖。
+
+```powershell
+npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy set --file dist-deploy/band-api.rego -e mygo-checkin-d5g0w7h82b8963a34
+```
+
+命令将要求确认目标环境，保存后立即生效。此文件允许已登录用户调用 `band-api`，明确拒绝访客访问，以及客户端直接调用业务/备份 RPC。函数和数据库共同完成登录上下文及5人成员白名单检查。参考 [查看策略](https://docs.cloudbase.net/cli-v1/http-gateway/gateway/policy/get) 和 [设置策略](https://docs.cloudbase.net/cli-v1/http-gateway/gateway/policy/set)。
 
 本项目通过 SDK 调用普通云函数，不为它额外绑定 HTTP 网关路由。若以后绑定路由，需要同时补充该路由的访问策略。平台默认策略与用户策略共同生效，只有 `default allow=false` 并不能收紧平台默认放行，必须保留文件中的显式 `deny`。
 
