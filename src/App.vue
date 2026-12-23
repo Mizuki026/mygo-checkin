@@ -6,6 +6,7 @@ import { hasSession, isLocal, logout, messageOf } from './lib/api';
 import AppIcon from './components/AppIcon.vue';
 import MemberAvatar from './components/MemberAvatar.vue';
 import LoginView from './views/LoginView.vue';
+import { pagePaths } from '../shared/pages';
 
 const loading = ref(true);
 const error = ref('');
@@ -13,9 +14,9 @@ const leaving = ref(false);
 const online = ref(navigator.onLine);
 const { needRefresh, updateServiceWorker } = useRegisterSW();
 const navigation = [
-  { to: '/rehearsals', label: '集体排练', icon: 'calendar' },
-  { to: '/practices', label: '个人练习', icon: 'music' },
-  { to: '/statistics', label: '练习统计', icon: 'chart' },
+  { to: pagePaths.rehearsals, label: '集体排练', icon: 'calendar' },
+  { to: pagePaths.practices, label: '个人练习', icon: 'music' },
+  { to: pagePaths.statistics, label: '练习统计', icon: 'chart' },
 ];
 async function initialize() {
   loading.value = true;
@@ -72,7 +73,7 @@ onUnmounted(() => {
   <div v-else class="app-layout">
     <header class="topbar">
       <div class="topbar-inner">
-        <a href="/rehearsals" class="brand">
+        <a :href="pagePaths.rehearsals" class="brand">
           <span class="brand-mark"><AppIcon name="wave" :size="25" /></span>
           合拍<span class="brand-en">BAND JOURNAL</span>
         </a>

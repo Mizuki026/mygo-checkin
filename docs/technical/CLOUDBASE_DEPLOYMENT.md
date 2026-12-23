@@ -14,7 +14,9 @@
 - 已登录调用真实云函数成功读取五位成员、三首歌曲、排练、个人练习和统计。V2 入口通过 SDK `getUserInfo()` 读取当前请求身份，修复旧版 SCF context 解析在真实环境中失败的问题。验证过程没有写入虚构业务记录。
 - 部署后复查无凭证函数调用返回401。此前带 Publishable Key 的未登录函数调用被 OPA 拒绝；当前使用 Publishable Key 直接调用业务及备份 RPC 均返回403，并命中 `band RPC requires a backend credential` 规则。
 - 39项后端测试与类型检查通过，新增两项 V2 入口身份回归测试。完整部署包解压到仓库外可独立加载，包含锁定的生产依赖，前端产物与函数入口未包含服务端密钥。此前6项 OPA 策略用例、4项手机浏览器流程及生产构建通过，SDK 分块仍有体积提示。
-- 前端静态资源尚未发布。五人完整写入流程、手机 PWA 和自动异机备份尚待验证，当前不视为正式上线。
+- 前端已上传并通过 CLI 校验16个文件，测试地址为 https://mygo-checkin-d5g0w7h82b8963a34-1474021564.tcloudbaseapp.com/ 。网站域名已在跨域白名单。当前是共享静态托管，不能修改桶级错误文档；构建已为三个业务页面生成目录入口，直接访问均返回200。更新前的静态文件已由安全发布保存到 `.cloudbase-backup/1798016767223/`，该备份不包含业务数据库。
+- 本轮40项测试、4项本地手机浏览器流程、类型检查和生产构建通过。线上390及1440宽度验证两个账号登录、三个页面完整加载、无 Service Worker 时直接打开及刷新、退出登录均成功；PWA 已验证安全上下文、Service Worker 接管、离线提示及恢复，静态缓存未包含云端 API 数据。未写入虚构业务记录。
+- 默认域名仍用于测试。五人真实写入流程、实机安装、正式域名和自动异机备份尚待完成，当前不视为正式上线。后续回归按用户要求收紧，仅覆盖当次变更及必要上线检查。
 
 ## 2. 生成部署文件
 
@@ -103,7 +105,7 @@ npx --yes --package @cloudbase/cli@3.10.1 tcb fn deploy band-api --config-file .
 
 ## 5. 第三步，发布前端
 
-在「静态网站托管 → 文件管理」上传已经构建好的文件，选择 `dist/` 中全部内容，或先解压 `dist-deploy/web.zip` 再上传其中全部内容。上传后的根目录直接包含 `index.html` 与 `assets/`，不要多包一层 `dist/` 或将 ZIP 本身当成网页文件。配置前端路由回退到 `/index.html`。参考 [静态托管快速开始](https://docs.cloudbase.net/hosting/quick-start)。
+在「静态网站托管 → 文件管理」上传已经构建好的文件，选择 `dist/` 中全部内容，或先解压 `dist-deploy/web.zip` 再上传其中全部内容。上传后的根目录直接包含 `index.html` 与 `assets/`，不要多包一层 `dist/` 或将 ZIP 本身当成网页文件。构建自动生成 `rehearsals/index.html`、`practices/index.html`、`statistics/index.html`，这三个目录也必须上传。页面路径共用 `shared/pages.ts`，构建生成的入口与最终资源版本一致。本共享环境使用静态目录入口，不设置桶级 SPA 回退。参考 [静态托管快速开始](https://docs.cloudbase.net/hosting/quick-start) 与 [共享桶配置限制](https://docs.cloudbase.net/api-reference/manager/node/hosting#setwebsitedocument)。
 
 在 HTTP 网关的跨域设置中核对实际网页 Origin。本地生产预览用 `npm run preview`，默认 `127.0.0.1:4173`，正式网页则使用其实际域名。当前环境已验证本地4173端口的登录接口 OPTIONS 预检，完整浏览器请求仍需上线后验证。
 

@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
+import { staticPageEntries } from './scripts/static-pages.ts';
 
 export default defineConfig({
   plugins: [
     vue(),
+    staticPageEntries(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
