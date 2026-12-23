@@ -8,6 +8,7 @@
 - 已验证其中1个账号可通过固定版本的 CloudBase JS SDK 登录，UID 与业务成员匹配。Publishable Key 在本地 `.env`，未提交 Git。
 - 云端诊断已确认 `anon`、`authenticated` 存在，SSL 为 `off`。SQL 编辑器预检查提示不能替代实际角色查询。
 - HTTPS 改版已实现并生成部署文件，覆盖固定业务动作、事务、权限、HTTP 错误和 HTTPS 备份。本地验证与云端部署分别验收。
+- 云端已执行 HTTPS 升级 SQL。控制台权限检查显示 `anon`、`authenticated` 的业务 RPC、备份 RPC 和业务 schema 访问权均为 `false`；`service_role` 的两项 RPC 执行权为 `true`，业务 schema 访问权为 `false`，符合通过 SECURITY DEFINER 包装访问的设计。下一步配置 OPA 和云函数。
 - 本次37项后端测试、6项 OPA 策略用例、4项手机浏览器流程及生产构建通过。首次浏览器回归的一次点击超时，在单独复现与全量重跑中均未再出现。SDK 分块仍有体积提示。
 - 真实云端 RPC、函数授权、五人完整业务流程、手机 PWA 和自动异机备份尚待部署验证。当前不视为正式上线。
 
