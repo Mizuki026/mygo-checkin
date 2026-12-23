@@ -5,10 +5,12 @@
 ## 当前接入进度
 
 - 上海 PostgreSQL 免费体验环境已创建，控制台显示数据库为运行中的微型实例。
-- 用户名密码登录已启用，5个成员账号已创建，尚未通过项目验证云端登录。
+- 用户名密码登录已启用，5个成员账号已创建。已用项目固定的 JS SDK v3 验证其中1个账号可登录，返回用户 ID 与成员映射一致，测试会话已退出。其余账号、浏览器登录与完整业务调用待验收。
+- 环境 ID 与用户提供的 Publishable Key 已填写到 Git 忽略的 `.env`。未登录的 `band-api` 探测请求收到云端 `ACCESS_DENIED` 策略响应，证明请求可达，不代表后端已部署。登录接口对本地4173端口的 OPTIONS 请求返回204及对应 Origin，完整浏览器请求仍待验证。
 - 已根据控制台用户 ID 生成本地 `.local/members.json` 和 `.local/cloudbase-init.sql`，不含账号密码。这些文件由 Git 忽略，不进入仓库。
 - 初始化 SQL 已通过 PGlite 验证，包括建表、成员映射、重复执行保留 ID，以及成员配置冲突时拒绝覆盖。云端 SQL 编辑器的执行结果已返回5个预期成员及其用户 ID。
-- 云端截图中的权限语句仅保留了对 `PUBLIC` 的撤权，与生成文件中的 `PUBLIC, anon, authenticated` 不同。客户端角色是否存在、是否持有业务表或 schema 权限仍需核验，尚不能据此确认权限配置完成。
+- 用户根据 SQL 编辑器的预设角色兼容提醒将撤权目标改成了 `PUBLIC`。此提醒尚不能替代实际角色查询。已修正本地 SQL，先撤销 `PUBLIC` 权限，再仅对 `pg_roles` 中实际存在的客户端角色撤权，云端仍需执行并核验。
+- 角色兼容修复已通过无预设角色、仅一个预设角色、两个预设角色三种回归测试。全量24项测试及生产构建通过。构建仍有 CloudBase SDK 分块体积提示。
 - 微型实例的可用直连路径尚未确认。现有后端按启用 TLS 的 PostgreSQL 直连设计，不能把本地验证视为该环境的兼容验证。
 
 ## 1. 准备环境与账号
@@ -16,6 +18,7 @@
 1. 在腾讯云创建上海地域、PostgreSQL 模式的 CloudBase 环境；开发测试数据和正式数据隔离。
 2. 开启账号密码登录，初始化5个正式账号，记录平台用户 ID。项目固定使用稳定版 JS SDK v3，不使用 v4 Beta 的不同登录接口。
 3. 复制根目录 `.env.example` 为 `.env`。填写环境 ID、Publishable Key、数据库连接信息。`VITE_` 配置会公开到浏览器，不能填写管理员 API Key 或数据库密码。
+   浏览器本地联调使用4173端口时，在 HTTP 网关的跨域设置中核对 `127.0.0.1:4173` 或 `localhost:4173`，正式域名上线时同样核对其实际 Origin。当前环境的本地端口预检已通过。
 4. 配置已备案自有域名及 HTTPS。默认域名仅用于开发测试；浏览器安装 PWA 的支持和操作方式需在成员实际手机上验收。
 
 官方参考：[PG 模式](https://docs.cloudbase.net/quick-start/pg-overview) · [稳定版与 Beta 区别](https://docs.cloudbase.net/changelog/updates/js-sdk-v4-beta) · [域名要求](https://docs.cloudbase.net/service/introduce)。
@@ -45,7 +48,7 @@ npm run members:import -- .local/members.json
 ]
 ```
 
-在控制台创建独立的 `app_runtime` 数据库登录角色，执行 [permissions.sql](../../database/permissions.sql)。把该角色的数据库连接信息配置到云函数环境变量，不能使用建表管理员运行日常业务。
+在确认环境支持后端所需的直连方式后，在控制台创建独立的 `app_runtime` 数据库登录角色，先执行 [revoke-client-access.sql](../../database/revoke-client-access.sql)，再执行 [permissions.sql](../../database/permissions.sql)。撤权脚本始终处理 `PUBLIC`，再查询 `pg_roles`，仅处理实际存在的 `anon`、`authenticated`，不会创建平台角色。把运行角色的数据库连接信息配置到云函数环境变量，不能使用建表管理员运行日常业务。
 
 业务表位于 `app` schema，客户端角色无业务表权限。云函数 OPA 策略只允许已登录用户调用 `band-api`，默认拒绝其他客户端业务访问；函数内部再次检查5人成员白名单及记录所有权。参考：[授权模型](https://docs.cloudbase.net/database/postgresql/authorization-model)。
 
