@@ -146,3 +146,75 @@ test.each(['fresh', 'deployed-005', 'existing-004'] as const)(
     }
   },
 );
+
+test('已部署005的整合迁移失败时整批回滚，旧内容接口仍可用，修复后可重试', async () => {
+  const db = await openLocalDatabase();
+  try {
+    await db.exec(
+      'CREATE SCHEMA app; CREATE TABLE app.schema_migrations(name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());',
+    );
+    for (const file of [
+      '001_initial.sql',
+      '002_business_rpc.sql',
+      '003_backup_rpc.sql',
+      '005_practice_content.sql',
+    ]) {
+      await db.exec(
+        await readFile(new URL(`../database/migrations/${file}`, import.meta.url), 'utf8'),
+      );
+      await db.query('INSERT INTO app.schema_migrations(name) VALUES ($1)', [file]);
+    }
+    await seedMembers(db);
+    const input = {
+      id: randomUUID(),
+      date: '2026-12-20',
+      create: true,
+      songs: [],
+      practiceContent: '保留已上线内容',
+    };
+    const original = await rpc<Rehearsal>(db, 'rehearsals.save', input);
+    const versionsBefore = (await db.query('SELECT name FROM app.schema_migrations ORDER BY name'))
+      .rows;
+    // 在006已执行但尚未登记版本时模拟失败，覆盖最晚的回滚位置。
+    await db.exec(`CREATE FUNCTION app.fail_integrated_migration() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.name = '006_rehearsal_duration_content.sql' THEN RAISE EXCEPTION '模拟整合迁移失败'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER fail_integrated_migration BEFORE INSERT ON app.schema_migrations FOR EACH ROW EXECUTE FUNCTION app.fail_integrated_migration();`);
+    await expect(migrate(db)).rejects.toThrow('模拟整合迁移失败');
+    expect((await db.query('SELECT name FROM app.schema_migrations ORDER BY name')).rows).toEqual(
+      versionsBefore,
+    );
+    expect(
+      (
+        await db.query(
+          "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='rehearsals' AND column_name='starts_at'",
+        )
+      ).rows,
+    ).toHaveLength(0);
+    expect(await rpc<Rehearsal[]>(db, 'rehearsals.list')).toEqual([original]);
+    // 同一个部署前接口仍允许保存纯内容记录，未被中间004覆盖。
+    const afterFailure = { ...input, id: randomUUID(), practiceContent: '失败后仍可登记' };
+    expect(await rpc<Rehearsal>(db, 'practices.save', afterFailure)).toMatchObject({
+      practiceContent: afterFailure.practiceContent,
+    });
+    await db.exec(
+      'DROP TRIGGER fail_integrated_migration ON app.schema_migrations; DROP FUNCTION app.fail_integrated_migration();',
+    );
+    await migrate(db);
+    const service = new BandService(db, clock);
+    expect((await service.rehearsals())[0]).toMatchObject({
+      id: input.id,
+      practiceContent: input.practiceContent,
+      startsAt: null,
+    });
+    const timed = {
+      ...input,
+      id: randomUUID(),
+      startsAt: '2026-12-20T18:00:00+08:00',
+      endsAt: '2026-12-20T20:00:00+08:00',
+    };
+    await service.saveRecord('rehearsal', owner, timed);
+    expect((await service.monthlyRehearsalDuration()).totalMinutes).toBe(120);
+  } finally {
+    await db.close();
+  }
+});
