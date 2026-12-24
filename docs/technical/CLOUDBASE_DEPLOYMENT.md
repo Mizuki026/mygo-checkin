@@ -30,6 +30,16 @@
 - 旧函数代码、完整配置及升级记录保存在 Git 忽略的 `.local/releases/practice-content-2026-12-24T10-40-07-102Z/`；该目录仅当前Windows用户可访问。服务端密钥未进入代码或前端产物。
 - 前端发布由本次 `main` 推送触发 [Deploy CloudBase Website](https://github.com/Mizuki026/mygo-checkin/actions/workflows/deploy.yml)，执行顺序为测试、构建、安全上传及文件校验。真实五账号写入、实机安装和正式域名不因本次发布自动视为完成。
 
+### 月度排练时长与练习内容整合发布（2026-12-24）
+
+- 发布代码为已验证的 `9520c56`，对应PR #1。发布前已导出当前7张业务表、数据库函数定义、旧函数完整代码及配置，保存在仅当前Windows用户可访问的 `.local/releases/monthly-duration-2026-12-24T12-20-15-059Z/`，不提交Git。
+- 业务备份恢复验证通过：保留5名成员、5首歌曲、1次排练、3条个人练习，以及全部歌曲关联和3条出勤记录。
+- 在保留已部署005的基础上，004与006同一事务升级完成，当前迁移为001—006。原有业务数据逐项比对未变，历史起止时间保持空。
+- 真实云端业务RPC以临时事务覆盖时长与练习内容组合、时间修改、跨月/结束边界、取消/恢复、出勤限制、所有权、旧字段缺省及空内容拒绝；验证事务全部回滚，复查全表无残留。
+- 云函数代码已更新并回读Active，下载的入口、清单及锁文件与本地发布包一致，函数配置和环境变量保持原值；没有创建新账号、密钥或修改OPA策略。
+- 五位成员对应身份可通过服务端RPC读取时长；客户端角色仍无业务Schema与两项RPC权限，服务端角色仍只经公开RPC访问，未登录调用继续被拒绝。此检查不等同于五名成员在真实浏览器完成写入。
+- 前端发布入口仍为PR合并触发的 `Deploy CloudBase Website`，采用 `--safe --verify` 上传；发布完成状态以PR记录和对应Actions运行结果为准。
+
 ## 2. 生成部署文件
 
 根目录 `.env` 配置 `VITE_APP_MODE=cloud`、`VITE_CLOUDBASE_ENV_ID`、`VITE_CLOUDBASE_PUBLISHABLE_KEY`、`VITE_CLOUDBASE_FUNCTION=band-api`。使用稳定版 JS SDK v3 的账号密码接口。`VITE_` 值公开到浏览器，只填写 Publishable Key。
