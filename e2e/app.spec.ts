@@ -24,14 +24,14 @@ test('手机完整流程：创建排练、本人签到、跨账号可见且不�
   await page.getByRole('button', { name: `查看${date}的排练` }).click();
   await page.getByRole('button', { name: '我参加了' }).click();
   await expect(page.getByRole('button', { name: '我已签到' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: '修改日期和歌单' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '修改排练记录' })).toBeVisible();
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const otherPage = await other.newPage();
   await login(otherPage, 2);
   await otherPage.getByRole('button', { name: `查看${date}的排练` }).click();
   await expect(otherPage.getByRole('dialog').getByText(title, { exact: true })).toBeVisible();
-  await expect(otherPage.getByRole('button', { name: '修改日期和歌单' })).toHaveCount(0);
+  await expect(otherPage.getByRole('button', { name: '修改排练记录' })).toHaveCount(0);
   await otherPage.getByRole('button', { name: '登记请假' }).click();
   await expect(otherPage.getByRole('button', { name: '我已请假' })).toBeDisabled();
   await other.close();
@@ -161,4 +161,111 @@ test('MyGO!!!!! 成员选择、出勤头像和统计姓名在窄屏与桌面一�
     .click();
   await expect(page.getByRole('heading', { name: '要乐奈的本月练习' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '手机导航' })).not.toBeVisible();
+});
+
+test('仅内容集体排练可回顾、签到、修改，其他成员共用且不能代改', async ({ page, browser }) => {
+  await login(page);
+  const date = '2026-08-21';
+  const content = `节奏配合、即兴-${Date.now()}\n练习听彼此的节奏`;
+  await page.getByRole('button', { name: '记录排练', exact: true }).first().click();
+  await page.getByLabel('排练日期').fill(date);
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('alert')).toContainText('请至少添加一首歌曲或填写练习内容');
+  await page.getByLabel('练习内容', { exact: true }).fill('　\n\t');
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByLabel('练习内容', { exact: true }).fill(content);
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  const entry = page.getByRole('button', { name: `查看${date}的排练` });
+  await expect(entry).toContainText(content.split('\n')[0]!);
+  await entry.click();
+  await expect(page.getByRole('dialog')).toContainText('本次未记录歌曲');
+  await page.getByRole('button', { name: '我参加了' }).click();
+  await expect(page.getByRole('dialog').locator('.practice-content-text')).toHaveText(content);
+  await page.screenshot({ path: 'test-results/mobile-rehearsal-content.png', fullPage: true });
+  await page.getByRole('button', { name: '修改排练记录' }).click();
+  await expect(page.getByLabel('练习内容', { exact: true })).toHaveValue(content);
+  await page.getByLabel('这次一起练了哪些歌').fill('春日影');
+  // 未点击添加的歌名在保存时一并处理。
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await entry.click();
+  await expect(page.getByRole('dialog')).toContainText('春日影');
+  await page.getByRole('button', { name: '修改排练记录' }).click();
+  await page.getByRole('button', { name: '移除春日影' }).click();
+  await page.getByLabel('练习内容', { exact: true }).fill('');
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('alert')).toContainText('请至少添加一首歌曲或填写练习内容');
+  await page.getByLabel('练习内容', { exact: true }).fill(content);
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.reload();
+  await entry.click();
+  await expect(page.getByRole('dialog').locator('.practice-content-text')).toHaveText(content);
+  const other = await browser.newContext({ viewport: { width: 320, height: 760 } });
+  try {
+    const otherPage = await other.newPage();
+    await login(otherPage, 2);
+    await otherPage.getByRole('button', { name: `查看${date}的排练` }).click();
+    await expect(otherPage.getByRole('dialog').locator('.practice-content-text')).toHaveText(
+      content,
+    );
+    await expect(otherPage.getByRole('button', { name: '修改排练记录' })).toHaveCount(0);
+    await otherPage.getByRole('button', { name: '登记请假' }).click();
+    await expect(otherPage.getByRole('button', { name: '我已请假' })).toBeDisabled();
+    await expect(otherPage.getByRole('dialog').locator('.practice-content-text')).toHaveText(
+      content,
+    );
+  } finally {
+    await other.close();
+  }
+});
+
+test('个人内容支持失败重试、长文展开及歌曲与内容组合切换', async ({ page, context }) => {
+  await login(page, 5);
+  await page
+    .getByRole('navigation', { name: '手机导航' })
+    .getByRole('link', { name: '个人练习' })
+    .click();
+  const date = '2026-07-22';
+  const content = `音阶、基本功-${Date.now()}\n<script>普通文本</script>\n${'🎸'.repeat(180)}`;
+  await page.getByRole('button', { name: '记录练习', exact: true }).click();
+  await page.getByLabel('练习日期', { exact: true }).fill(date);
+  await page.getByLabel('练习内容', { exact: true }).fill('🎸'.repeat(2001));
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('alert')).toContainText('练习内容不能超过2000个字');
+  await page.getByLabel('练习内容', { exact: true }).fill(content);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('离线');
+  await expect(page.getByLabel('练习内容', { exact: true })).toHaveValue(content);
+  await context.setOffline(false);
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  const card = page
+    .locator('.practice-card')
+    .filter({ has: page.getByRole('button', { name: `修改${date}的个人练习` }) });
+  await expect(card).not.toContainText('0首歌');
+  await card.locator('summary').click();
+  await expect(card.getByText('收起练习内容', { exact: true })).toBeVisible();
+  await expect(card.locator('details > p')).toHaveText(content);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/mobile-practice-content.png', fullPage: true });
+  await card.getByRole('button', { name: `修改${date}的个人练习` }).click();
+  await expect(page.getByLabel('练习内容', { exact: true })).toHaveValue(content);
+  await page.getByLabel('这次练了哪些歌').fill('春日影');
+  await page.getByLabel('练习内容', { exact: true }).fill('');
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(card).toContainText('春日影');
+  await expect(card.locator('.personal-practice-content')).toHaveCount(0);
+  await card.getByRole('button', { name: `修改${date}的个人练习` }).click();
+  await page.getByLabel('练习内容', { exact: true }).fill('音阶、基本功');
+  await page.getByRole('button', { name: '保存记录' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(card).toContainText('春日影');
+  await expect(card).toContainText('音阶、基本功');
+  await page.reload();
+  await expect(card).toContainText('音阶、基本功');
 });

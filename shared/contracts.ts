@@ -16,6 +16,7 @@ export interface Rehearsal {
   date: string;
   createdBy: string;
   songs: Song[];
+  practiceContent: string;
   attendance: Attendance[];
 }
 export interface Practice {
@@ -23,6 +24,7 @@ export interface Practice {
   date: string;
   memberId: string;
   songs: Song[];
+  practiceContent: string;
 }
 export interface MemberStatistics {
   memberId: string;
@@ -50,6 +52,7 @@ export interface RecordInput {
   id: string;
   date: string;
   songs: string[];
+  practiceContent?: string;
 }
 export interface Range {
   from: string;

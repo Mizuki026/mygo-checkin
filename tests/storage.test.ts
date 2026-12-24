@@ -70,6 +70,7 @@ test('本地数据库关闭重启后保留记录，不重复初始化，并生�
       id,
       date: '2026-12-21',
       songs: ['重启后的练习', '平凡之路'],
+      practiceContent: '音阶、基本功',
       create: true,
     });
     const count = (await service.practices()).length;
@@ -84,6 +85,7 @@ test('本地数据库关闭重启后保留记录，不重复初始化，并生�
     const after = await new BandService(database).practices();
     expect(after).toHaveLength(count);
     expect(titles(after.find((record) => record.id === id)!)).toEqual(['重启后的练习', '平凡之路']);
+    expect(after.find((record) => record.id === id)?.practiceContent).toBe('音阶、基本功');
     await mkdir(`${dataDir}-backups`, { recursive: true });
     for (let index = 1; index <= 8; index++)
       await writeFile(join(`${dataDir}-backups`, `band-2020-01-0${index}.json`), '{}');
@@ -93,6 +95,9 @@ test('本地数据库关闭重启后保留记录，不重复初始化，并生�
     const backup = JSON.parse(await readFile(join(`${dataDir}-backups`, files.at(-1)!), 'utf8'));
     expect(backup.tables.members).toHaveLength(5);
     expect(backup.tables.practices.some((record: { id: string }) => record.id === id)).toBe(true);
+    expect(
+      backup.tables.practices.find((record: { id: string }) => record.id === id).practice_content,
+    ).toBe('音阶、基本功');
     expect(backup.tables.local_credentials).toBeUndefined();
   } finally {
     await database?.close();

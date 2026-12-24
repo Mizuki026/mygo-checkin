@@ -29,13 +29,16 @@ test('控制台部署 SQL 可升级已有001环境并重复执行，保留成员
       "INSERT INTO app.practices(id,practice_date,member_id) VALUES ('f0000000-0000-4000-8000-000000000001','2020-01-01',$1)",
       [localAccounts[0]!.id],
     );
+    await database.exec(`
+      INSERT INTO app.songs(id,title,normalized_title) VALUES ('f0000000-0000-4000-8000-000000000002','春日影','春日影');
+      INSERT INTO app.practice_songs(practice_id,song_id,position) VALUES ('f0000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000002',0);`);
     const before = (await database.query('SELECT * FROM app.members ORDER BY id')).rows;
     const sql = await buildCloudSql(members);
     await database.exec(sql);
     await database.exec(sql);
     expect((await database.query('SELECT * FROM app.members ORDER BY id')).rows).toEqual(before);
     expect((await database.query('SELECT * FROM app.practices')).rows).toHaveLength(1);
-    expect((await database.query('SELECT * FROM app.schema_migrations')).rows).toHaveLength(3);
+    expect((await database.query('SELECT * FROM app.schema_migrations')).rows).toHaveLength(4);
     expect((await database.query('SELECT * FROM app.songs')).rows).toHaveLength(3);
     const backup = await downloadCloudBackup(
       { envId: 'test-env', apiKey: 'secret' },
