@@ -78,6 +78,42 @@ test('HTTP 个人练习支持仅内容，拒绝空组合且旧请求不会清空
     (await send({ ...input, create: false, practiceContent: '　\n' }).expect(400)).body.error.code,
   ).toBe('INVALID_INPUT');
 });
+
+test('HTTP 同时填写最多歌曲和最长练习内容时仍可保存', async () => {
+  const agent = request.agent(app);
+  await agent
+    .post('/api/login')
+    .set('Origin', origin)
+    .send({ username: 'member1', password: 'BandLocal!01' })
+    .expect(200);
+  const data = {
+    id: randomUUID(),
+    date: '2026-12-20',
+    create: true,
+    songs: Array.from(
+      { length: 30 },
+      (_, index) => `曲${String(index).padStart(2, '0')}${'练'.repeat(97)}`,
+    ),
+    practiceContent: '🎸'.repeat(2000),
+  };
+  const payload = { action: 'practices.save', data };
+  expect(Buffer.byteLength(JSON.stringify(payload))).toBeGreaterThan(16 * 1024);
+  const saved = await agent.post('/api').set('Origin', origin).send(payload).expect(200);
+  expect(saved.body.data.songs).toHaveLength(30);
+  expect(saved.body.data.practiceContent).toBe(data.practiceContent);
+});
+
+test('超过请求体积上限时返回输入错误而非服务异常', async () => {
+  const response = await request(app)
+    .post('/api')
+    .set('Origin', origin)
+    .send({ action: 'practices.save', data: { practiceContent: '练'.repeat(12000) } })
+    .expect(400);
+  expect(response.body.error).toMatchObject({
+    code: 'INVALID_INPUT',
+    message: '提交内容过大，请缩短后重试。',
+  });
+});
 test('响应不缓存业务数据，生产模式禁止本地登录服务', async () => {
   expect((await request(app).get('/api/session')).headers['cache-control']).toBe('no-store');
   const original = process.env.NODE_ENV;
