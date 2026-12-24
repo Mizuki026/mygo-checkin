@@ -1,7 +1,7 @@
 import type { ApiResponse } from '../shared/contracts.js';
 import { AppError, errorResponse } from './errors.js';
 import { BandService } from './service.js';
-import { parseRequest } from './validation.js';
+import { parseRequest, prepareEmpty } from './validation.js';
 
 export async function handleApi(
   service: BandService,
@@ -21,6 +21,13 @@ export async function handleApi(
         break;
       case 'rehearsals.save':
         result = await service.saveRecord('rehearsal', member, data);
+        break;
+      case 'rehearsals.set-cancelled':
+        result = await service.setCancelled(member, data);
+        break;
+      case 'rehearsals.monthly-duration':
+        prepareEmpty(data);
+        result = await service.monthlyRehearsalDuration();
         break;
       case 'attendance.set':
         result = await service.setAttendance(member, data);

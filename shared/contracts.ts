@@ -15,6 +15,9 @@ export interface Rehearsal {
   id: string;
   date: string;
   createdBy: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  cancelled: boolean;
   songs: Song[];
   attendance: Attendance[];
 }
@@ -51,6 +54,16 @@ export interface RecordInput {
   date: string;
   songs: string[];
 }
+export interface RehearsalInput extends RecordInput {
+  startsAt?: string;
+  endsAt?: string;
+}
+export interface MonthlyRehearsalDuration {
+  month: string;
+  totalMinutes: number;
+  serverNow: string;
+  nextRefreshAt: string;
+}
 export interface Range {
   from: string;
   to: string;
@@ -59,6 +72,8 @@ export type ApiAction =
   | 'bootstrap'
   | 'rehearsals.list'
   | 'rehearsals.save'
+  | 'rehearsals.set-cancelled'
+  | 'rehearsals.monthly-duration'
   | 'attendance.set'
   | 'practices.list'
   | 'practices.save'

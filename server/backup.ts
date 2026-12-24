@@ -48,7 +48,16 @@ export async function restoreBackup(database: Database, input: unknown): Promise
   const columns: Record<(typeof backupTables)[number], string[]> = {
     members: ['id', 'auth_user_id', 'display_name'],
     songs: ['id', 'title', 'normalized_title'],
-    rehearsals: ['id', 'rehearsal_date', 'created_by', 'created_at', 'updated_at'],
+    rehearsals: [
+      'id',
+      'rehearsal_date',
+      'created_by',
+      'created_at',
+      'updated_at',
+      'starts_at',
+      'ends_at',
+      'cancelled',
+    ],
     rehearsal_songs: ['rehearsal_id', 'song_id', 'position'],
     attendance: ['rehearsal_id', 'member_id', 'status', 'created_at', 'updated_at'],
     practices: ['id', 'practice_date', 'member_id', 'created_at', 'updated_at'],
@@ -67,7 +76,13 @@ export async function restoreBackup(database: Database, input: unknown): Promise
         const fields = columns[table];
         await client.query(
           `INSERT INTO app.${table}(${fields.join(',')}) VALUES (${fields.map((_, index) => `$${index + 1}`).join(',')})`,
-          fields.map((column) => row[column]),
+          fields.map((column) => {
+            if (table === 'rehearsals' && !(column in row)) {
+              if (column === 'cancelled') return false;
+              if (column === 'starts_at' || column === 'ends_at') return null;
+            }
+            return row[column];
+          }),
         );
       }
   });

@@ -35,7 +35,7 @@ test('控制台部署 SQL 可升级已有001环境并重复执行，保留成员
     await database.exec(sql);
     expect((await database.query('SELECT * FROM app.members ORDER BY id')).rows).toEqual(before);
     expect((await database.query('SELECT * FROM app.practices')).rows).toHaveLength(1);
-    expect((await database.query('SELECT * FROM app.schema_migrations')).rows).toHaveLength(3);
+    expect((await database.query('SELECT * FROM app.schema_migrations')).rows).toHaveLength(4);
     expect((await database.query('SELECT * FROM app.songs')).rows).toHaveLength(3);
     const backup = await downloadCloudBackup(
       { envId: 'test-env', apiKey: 'secret' },

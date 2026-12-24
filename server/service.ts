@@ -1,8 +1,20 @@
-import type { Bootstrap, Member, Practice, Rehearsal, Statistics } from '../shared/contracts.js';
+import type {
+  Bootstrap,
+  Member,
+  MonthlyRehearsalDuration,
+  Practice,
+  Rehearsal,
+  Statistics,
+} from '../shared/contracts.js';
 import { shanghaiToday } from '../shared/contracts.js';
 import type { Database } from './database/types.js';
 import { AppError } from './errors.js';
-import { prepareAttendance, prepareRange, prepareRecord } from './validation.js';
+import {
+  prepareAttendance,
+  prepareCancellation,
+  prepareRange,
+  prepareRecord,
+} from './validation.js';
 
 const businessErrors = {
   P1010: 'UNAUTHENTICATED',
@@ -63,12 +75,22 @@ export class BandService {
   ): Promise<Rehearsal | Practice> {
     return this.call(
       type === 'rehearsal' ? 'rehearsals.save' : 'practices.save',
-      prepareRecord(input),
+      prepareRecord(input, type),
       member.id,
     );
   }
   async setAttendance(member: Member, input: unknown): Promise<Rehearsal> {
     return this.call('attendance.set', prepareAttendance(input), member.id);
+  }
+  async setCancelled(member: Member, input: unknown): Promise<Rehearsal> {
+    return this.call('rehearsals.set-cancelled', prepareCancellation(input), member.id);
+  }
+  async monthlyRehearsalDuration(): Promise<MonthlyRehearsalDuration> {
+    const result = await this.database.query<{ result: MonthlyRehearsalDuration }>(
+      'SELECT app.band_monthly_rehearsal_duration($1::timestamptz) AS result',
+      [this.now().toISOString()],
+    );
+    return result.rows[0]!.result;
   }
   async statistics(input: unknown): Promise<Statistics> {
     return this.call('statistics', prepareRange(input));
