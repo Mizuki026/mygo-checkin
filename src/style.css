@@ -491,6 +491,56 @@ textarea::placeholder {
     border-color 0.18s,
     box-shadow 0.18s;
 }
+.rehearsal-duration {
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  border: 1px solid #b8dcf5;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #edf8ff, #fff);
+}
+.duration-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #197dc8;
+}
+.duration-heading h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.duration-heading > span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.duration-total {
+  display: block;
+  margin: 12px 0;
+  font-size: clamp(24px, 5vw, 32px);
+  color: var(--ink);
+}
+.rehearsal-duration p {
+  margin: 9px 0 0;
+}
+.session-time,
+.detail-time {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.session-time {
+  margin: 10px 0 0;
+}
+.cancelled-note {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff6e9;
+  color: #815510;
+  font-size: 13px;
+}
+.status-badge.cancelled {
+  background: #f1f3f5;
+  color: #687485;
+}
 .session-card:hover {
   border-color: #9ed4fb;
   box-shadow: 0 5px 20px #315f8e11;
@@ -748,6 +798,7 @@ textarea::placeholder {
 .record-form .field input,
 .record-form .field textarea {
   width: 100%;
+  min-width: 0;
 }
 .record-form textarea {
   resize: vertical;

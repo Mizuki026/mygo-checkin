@@ -18,6 +18,8 @@ test('手机完整流程：创建排练、本人签到、跨账号可见且不�
   const title = `浏览器合奏-${Date.now()}`;
   await page.getByRole('button', { name: '记录排练', exact: true }).first().click();
   await page.getByLabel('排练日期').fill(date);
+  await page.getByLabel('开始时间', { exact: true }).fill('18:00');
+  await page.getByLabel('结束时间', { exact: true }).fill(`${date}T20:30`);
   await addSong(page, title);
   await page.getByRole('button', { name: '保存记录' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -90,6 +92,8 @@ test('刷新保持会话、离线反馈和退出后隐藏业务数据', async ({
   await expect(page.getByText('当前已离线，联网后才能保存打卡。')).toBeVisible();
   await page.getByRole('button', { name: '记录排练', exact: true }).first().click();
   await page.getByLabel('排练日期').fill('2026-09-19');
+  await page.getByLabel('开始时间', { exact: true }).fill('18:00');
+  await page.getByLabel('结束时间', { exact: true }).fill('2026-09-19T20:30');
   const title = `联网重试-${Date.now()}`;
   await addSong(page, title);
   await page.getByRole('button', { name: '保存记录' }).click();
@@ -169,6 +173,8 @@ test('仅内容集体排练可回顾、签到、修改，其他成员共用且�
   const content = `节奏配合、即兴-${Date.now()}\n练习听彼此的节奏`;
   await page.getByRole('button', { name: '记录排练', exact: true }).first().click();
   await page.getByLabel('排练日期').fill(date);
+  await page.getByLabel('开始时间', { exact: true }).fill('18:00');
+  await page.getByLabel('结束时间', { exact: true }).fill(`${date}T20:30`);
   await page.getByRole('button', { name: '保存记录' }).click();
   await expect(page.getByRole('alert')).toContainText('请至少添加一首歌曲或填写练习内容');
   await page.getByLabel('练习内容', { exact: true }).fill('　\n\t');

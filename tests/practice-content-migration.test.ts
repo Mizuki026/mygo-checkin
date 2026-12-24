@@ -27,7 +27,13 @@ test('旧数据库升级及重复迁移保留日期、歌曲、归属、出勤�
   try {
     const service = new BandService(database);
     const rehearsal = { id: randomUUID(), date: '2020-01-01', songs: ['春日影'], create: true };
-    await service.saveRecord('rehearsal', localAccounts[0]!, rehearsal);
+    await database.query(
+      "SELECT app.band_dispatch('rehearsals.save', $1::jsonb, $2::uuid, CURRENT_DATE)",
+      [
+        JSON.stringify({ ...rehearsal, songs: [{ title: '春日影', normalized: '春日影' }] }),
+        localAccounts[0]!.id,
+      ],
+    );
     await service.setAttendance(localAccounts[1]!, { rehearsalId: rehearsal.id, status: 'leave' });
     await service.saveRecord('practice', localAccounts[0]!, { ...rehearsal, id: randomUUID() });
     const before = {
@@ -38,7 +44,13 @@ test('旧数据库升级及重复迁移保留日期、歌曲、归属、出勤�
     await migrate(database);
     await migrate(database);
     expect(await service.rehearsals()).toEqual(
-      before.rehearsals.map((row) => ({ ...row, practiceContent: '' })),
+      before.rehearsals.map((row) => ({
+        ...row,
+        practiceContent: '',
+        startsAt: null,
+        endsAt: null,
+        cancelled: false,
+      })),
     );
     expect(await service.practices()).toEqual(
       before.practices.map((row) => ({ ...row, practiceContent: '' })),

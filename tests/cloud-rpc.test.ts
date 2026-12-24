@@ -70,7 +70,13 @@ test('HTTPS 请求使用固定端点及服务端凭证，身份来自平台上�
     create: true,
     songs: ["Don't stop; '); DROP TABLE app.members; --", 'ＡＢＣ', 'abc'],
   };
-  const saved = unwrap(await request('rehearsals.save', record)) as Rehearsal;
+  const saved = unwrap(
+    await request('rehearsals.save', {
+      ...record,
+      startsAt: '2020-01-01T18:00:00+08:00',
+      endsAt: '2020-01-01T20:00:00+08:00',
+    }),
+  ) as Rehearsal;
   expect(saved.songs.map((song) => song.title)).toEqual([record.songs[0], 'abc']);
   unwrap(await request('attendance.set', { rehearsalId: record.id, status: 'leave' }));
   unwrap(await request('attendance.set', { rehearsalId: record.id, status: 'present' }));

@@ -58,10 +58,19 @@ beforeEach(async () => {
 afterAll(async () => database?.close());
 
 for (const transport of ['local', 'cloud'] as const) {
-  const call = (action: string, data: unknown = {}, member = 0) =>
-    transport === 'local'
+  const call = (action: string, rawData: unknown = {}, member = 0) => {
+    const data =
+      action === 'rehearsals.save'
+        ? {
+            startsAt: '2026-12-20T18:00:00+08:00',
+            endsAt: '2026-12-20T20:00:00+08:00',
+            ...(rawData as object),
+          }
+        : rawData;
+    return transport === 'local'
       ? handleApi(service, uid(member), { action, data })
       : handleCloudRequest({ action, data }, async () => uid(member), rpc);
+  };
   describe(`${transport} 练习内容`, () => {
     for (const kind of ['rehearsals', 'practices']) {
       test(`${kind} 支持三种组合、跨账号读取及旧请求保留内容`, async () => {
@@ -222,7 +231,11 @@ test('歌曲关联失败回滚内容、日期和歌曲修改', async () => {
 });
 
 test('新旧备份完整恢复；无效内容及空组合使恢复整体回滚', async () => {
-  await service.saveRecord('rehearsal', localAccounts[0]!, record('节奏配合'));
+  await service.saveRecord('rehearsal', localAccounts[0]!, {
+    ...record('节奏配合'),
+    startsAt: '2026-12-20T18:00:00+08:00',
+    endsAt: '2026-12-20T20:00:00+08:00',
+  });
   await service.saveRecord('practice', localAccounts[0]!, record());
   const backup = JSON.parse(JSON.stringify(await exportBackup(database)));
   const cloudBackup = (
@@ -258,7 +271,14 @@ test('新旧备份完整恢复；无效内容及空组合使恢复整体回滚',
     'TRUNCATE app.attendance, app.rehearsal_songs, app.practice_songs, app.rehearsals, app.practices, app.songs',
   );
   for (const type of ['rehearsal', 'practice'] as const) {
-    await service.saveRecord(type, localAccounts[0]!, record('', ['春日影']));
+    const data = record('', ['春日影']);
+    await service.saveRecord(
+      type,
+      localAccounts[0]!,
+      type === 'rehearsal'
+        ? { ...data, startsAt: '2026-12-20T18:00:00+08:00', endsAt: '2026-12-20T20:00:00+08:00' }
+        : data,
+    );
   }
   const legacy = JSON.parse(JSON.stringify(await exportBackup(database)));
   for (const table of ['rehearsals', 'practices'])

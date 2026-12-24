@@ -20,6 +20,15 @@ const record = (date = '2026-12-20', songs = ['海阔天空']) => ({
   songs,
   create: true,
 });
+const timed = <T extends { date: string }>(input: T) => ({
+  ...input,
+  startsAt: `${input.date}T18:00:00+08:00`,
+  endsAt: `${input.date}T20:30:00+08:00`,
+});
+const saveRehearsal = (
+  member: typeof one,
+  input: { id: string; date: string; songs: string[]; create: boolean },
+) => service.saveRecord('rehearsal', member!, timed(input));
 const statsFor = async (index = 0) =>
   (await service.statistics(bounds)).members.find(
     (item) => item.memberId === localAccounts[index]!.id,
@@ -48,7 +57,7 @@ describe('身份与权限', () => {
     );
   });
   test('所有成员都能读取排练与个人记录', async () => {
-    await service.saveRecord('rehearsal', one!, record());
+    await saveRehearsal(one!, record());
     await service.saveRecord('practice', one!, record());
     for (let index = 0; index < 5; index++) {
       expect(
@@ -62,7 +71,7 @@ describe('身份与权限', () => {
   test('排练仅创建者可修改，个人练习仅本人可修改', async () => {
     for (const type of ['rehearsal', 'practice'] as const) {
       const input = record();
-      await service.saveRecord(type, one!, input);
+      await service.saveRecord(type, one!, type === 'rehearsal' ? timed(input) : input);
       await expect(
         service.saveRecord(type, two!, { ...input, create: false, songs: ['倔强'] }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -74,7 +83,7 @@ describe('身份与权限', () => {
   });
   test('拒绝伪造成员 ID 和所有者字段', async () => {
     const rehearsal = record();
-    await service.saveRecord('rehearsal', one!, rehearsal);
+    await saveRehearsal(one!, rehearsal);
     const response = await handleApi(service, uid(0), {
       action: 'attendance.set',
       data: { rehearsalId: rehearsal.id, status: 'present', memberId: two!.id },
@@ -101,12 +110,12 @@ describe('写入与一致性', () => {
     });
   });
   test('非法日期、空歌单、不存在的记录均不会写入', async () => {
-    await expect(service.saveRecord('rehearsal', one!, record('2026-02-30'))).rejects.toMatchObject(
-      { code: 'INVALID_INPUT' },
-    );
-    await expect(
-      service.saveRecord('rehearsal', one!, record('2026-12-20', [])),
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(saveRehearsal(one!, record('2026-02-30'))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+    await expect(saveRehearsal(one!, record('2026-12-20', []))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
     await expect(
       service.saveRecord('practice', one!, { ...record(), create: false }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -149,7 +158,7 @@ describe('写入与一致性', () => {
 describe('统计规则', () => {
   test('出勤、请假、缺席以及事后补记，符合 PRD 的 1/1/1 → 2/1/0', async () => {
     const records = [record('2026-12-18'), record('2026-12-19'), record('2026-12-20')];
-    for (const value of records) await service.saveRecord('rehearsal', one!, value);
+    for (const value of records) await saveRehearsal(one!, value);
     await service.setAttendance(one!, { rehearsalId: records[0]!.id, status: 'present' });
     await service.setAttendance(one!, { rehearsalId: records[1]!.id, status: 'leave' });
     expect(await statsFor()).toMatchObject({ present: 1, leave: 1, absent: 1 });
@@ -159,7 +168,7 @@ describe('统计规则', () => {
   });
   test('请假和出勤互斥；重复签到不增加次数', async () => {
     const rehearsal = record();
-    await service.saveRecord('rehearsal', one!, rehearsal);
+    await saveRehearsal(one!, rehearsal);
     for (const status of ['leave', 'present', 'present'] as const)
       await service.setAttendance(one!, { rehearsalId: rehearsal.id, status });
     expect((await service.rehearsals())[0]?.attendance).toHaveLength(1);
@@ -168,7 +177,7 @@ describe('统计规则', () => {
   test('未来排练即使提前请假也不计入统计；今天按上海时区判断', async () => {
     for (const day of ['2026-12-21', '2026-12-22']) {
       const rehearsal = record(day);
-      await service.saveRecord('rehearsal', one!, rehearsal);
+      await saveRehearsal(one!, rehearsal);
       await service.setAttendance(one!, { rehearsalId: rehearsal.id, status: 'leave' });
     }
     const midnight = new BandService(database, () => new Date('2026-12-20T16:05:00Z'));
@@ -207,8 +216,8 @@ describe('统计规则', () => {
     });
     expect((await statsFor()).songs.map((song) => song.title)).toEqual(['新歌曲']);
     const rehearsal = record('2026-12-20');
-    await service.saveRecord('rehearsal', one!, rehearsal);
-    await service.saveRecord('rehearsal', one!, {
+    await saveRehearsal(one!, rehearsal);
+    await saveRehearsal(one!, {
       ...rehearsal,
       create: false,
       date: '2027-01-01',
@@ -231,7 +240,7 @@ describe('统计规则', () => {
 
 test('一致性备份可恢复到新数据库，保留权限归属和统计，拒绝覆盖已有数据', async () => {
   const rehearsal = record();
-  await service.saveRecord('rehearsal', one!, rehearsal);
+  await saveRehearsal(one!, rehearsal);
   await service.setAttendance(two!, { rehearsalId: rehearsal.id, status: 'leave' });
   await service.saveRecord('practice', one!, record('2026-12-20', ['海阔天空', '倔强']));
   const backup = JSON.parse(JSON.stringify(await exportBackup(database)));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { Practice, Rehearsal, RecordInput } from '../../shared/contracts';
+import type { Practice, Rehearsal, RecordInput, RehearsalInput } from '../../shared/contracts';
 import {
   normalizePracticeContent,
   practiceContentLength,
@@ -12,6 +12,7 @@ import { songs as catalog, today } from '../lib/state';
 import { messageOf } from '../lib/api';
 import Modal from './Modal.vue';
 import AppIcon from './AppIcon.vue';
+import { shanghaiDateTimeInput } from '../lib/rehearsal-time';
 
 const props = defineProps<{
   kind: 'rehearsal' | 'practice';
@@ -20,6 +21,15 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const date = ref(props.existing?.date ?? today.value);
+const rehearsal =
+  props.kind === 'rehearsal' ? (props.existing as Rehearsal | undefined) : undefined;
+const startTime = ref(
+  rehearsal?.startsAt ? shanghaiDateTimeInput(rehearsal.startsAt).slice(11) : '',
+);
+const endTime = ref(rehearsal?.endsAt ? shanghaiDateTimeInput(rehearsal.endsAt) : '');
+const timeRequired = computed(
+  () => !props.existing || Boolean(rehearsal?.startsAt || startTime.value || endTime.value),
+);
 const selected = ref(props.existing?.songs.map((song) => song.title) ?? []);
 const entry = ref('');
 const practiceContent = ref(props.existing?.practiceContent ?? '');
@@ -69,16 +79,29 @@ async function submit() {
     error.value = '一次最多记录30首歌。';
     return;
   }
+  const input: RehearsalInput & { create: boolean } = {
+    id,
+    date: date.value,
+    songs: selected.value,
+    practiceContent: content,
+    create: !props.existing,
+  };
+  if (props.kind === 'rehearsal' && timeRequired.value) {
+    if (!startTime.value || !endTime.value) {
+      error.value = '请同时填写开始和结束时间。';
+      return;
+    }
+    input.startsAt = `${date.value}T${startTime.value}:00+08:00`;
+    input.endsAt = `${endTime.value}:00+08:00`;
+    if (Date.parse(input.endsAt) <= Date.parse(input.startsAt)) {
+      error.value = '结束时间须晚于开始时间，跨日排练请调整结束日期。';
+      return;
+    }
+  }
   busy.value = true;
   error.value = '';
   try {
-    await props.save({
-      id,
-      date: date.value,
-      songs: selected.value,
-      practiceContent: content,
-      create: !props.existing,
-    });
+    await props.save(input);
     emit('close');
   } catch (reason) {
     error.value = messageOf(reason);
@@ -94,6 +117,31 @@ async function submit() {
         >{{ kind === 'rehearsal' ? '排练日期' : '练习日期'
         }}<input v-model="date" type="date" required :disabled="busy"
       /></label>
+      <template v-if="kind === 'rehearsal'">
+        <label class="field"
+          >开始时间<input
+            v-model="startTime"
+            type="time"
+            step="60"
+            :required="timeRequired"
+            :disabled="busy"
+        /></label>
+        <label class="field"
+          >结束时间<input
+            v-model="endTime"
+            type="datetime-local"
+            step="60"
+            :required="timeRequired"
+            :disabled="busy"
+        /></label>
+        <p class="form-note">
+          时间按北京时间填写，结束可跨日。{{
+            existing && !rehearsal?.startsAt
+              ? '历史记录可暂不补时间，补齐后才计入时长。'
+              : '到结束时间后自动计入排练时长。'
+          }}
+        </p>
+      </template>
       <div class="field">
         <label for="song-entry">{{
           kind === 'rehearsal' ? '这次一起练了哪些歌' : '这次练了哪些歌'

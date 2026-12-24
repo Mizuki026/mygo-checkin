@@ -59,6 +59,9 @@ export async function restoreBackup(database: Database, input: unknown): Promise
       'created_by',
       'created_at',
       'updated_at',
+      'starts_at',
+      'ends_at',
+      'cancelled',
       'practice_content',
     ],
     rehearsal_songs: ['rehearsal_id', 'song_id', 'position'],
@@ -87,7 +90,14 @@ export async function restoreBackup(database: Database, input: unknown): Promise
         const fields = columns[table];
         await client.query(
           `INSERT INTO app.${table}(${fields.join(',')}) VALUES (${fields.map((_, index) => `$${index + 1}`).join(',')})`,
-          fields.map((column) => (column === 'practice_content' ? content : row[column])),
+          fields.map((column) => {
+            if (column === 'practice_content') return content;
+            if (table === 'rehearsals' && !(column in row)) {
+              if (column === 'cancelled') return false;
+              if (column === 'starts_at' || column === 'ends_at') return null;
+            }
+            return row[column];
+          }),
         );
       }
     const invalid = await client.query<{ kind: string; id: string }>(`
