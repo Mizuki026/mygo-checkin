@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { Practice, Rehearsal, RecordInput } from '../../shared/contracts';
+import {
+  normalizePracticeContent,
+  practiceContentLength,
+  PRACTICE_CONTENT_LIMIT,
+  PRACTICE_CONTENT_TOO_LONG,
+  RECORD_CONTENT_REQUIRED,
+} from '../../shared/practice-content';
 import { songs as catalog, today } from '../lib/state';
 import { messageOf } from '../lib/api';
 import Modal from './Modal.vue';
@@ -15,6 +22,10 @@ const emit = defineEmits<{ close: [] }>();
 const date = ref(props.existing?.date ?? today.value);
 const selected = ref(props.existing?.songs.map((song) => song.title) ?? []);
 const entry = ref('');
+const practiceContent = ref(props.existing?.practiceContent ?? '');
+const contentLength = computed(() =>
+  practiceContentLength(normalizePracticeContent(practiceContent.value)),
+);
 const busy = ref(false);
 const error = ref('');
 const id = props.existing?.id ?? crypto.randomUUID();
@@ -33,16 +44,25 @@ function add(title = entry.value) {
   if (!value) return;
   if (value.length > 100) {
     error.value = '歌名不能超过100个字。';
-    return;
+    return false;
   }
   if (!selected.value.includes(value)) selected.value.push(value);
   entry.value = '';
   error.value = '';
 }
 async function submit() {
-  add();
-  if (!date.value || !selected.value.length) {
-    error.value = '请填写日期，并至少添加一首歌。';
+  if (add() === false) return;
+  if (!date.value) {
+    error.value = '请填写日期。';
+    return;
+  }
+  const content = normalizePracticeContent(practiceContent.value);
+  if (!selected.value.length && !content) {
+    error.value = RECORD_CONTENT_REQUIRED;
+    return;
+  }
+  if (contentLength.value > PRACTICE_CONTENT_LIMIT) {
+    error.value = PRACTICE_CONTENT_TOO_LONG;
     return;
   }
   if (selected.value.length > 30) {
@@ -52,7 +72,13 @@ async function submit() {
   busy.value = true;
   error.value = '';
   try {
-    await props.save({ id, date: date.value, songs: selected.value, create: !props.existing });
+    await props.save({
+      id,
+      date: date.value,
+      songs: selected.value,
+      practiceContent: content,
+      create: !props.existing,
+    });
     emit('close');
   } catch (reason) {
     error.value = messageOf(reason);
@@ -118,6 +144,21 @@ async function submit() {
           </button>
         </div>
       </div>
+      <div class="field">
+        <label for="practice-content">练习内容</label>
+        <textarea
+          id="practice-content"
+          v-model="practiceContent"
+          rows="4"
+          :placeholder="kind === 'rehearsal' ? '例如：节奏配合、即兴' : '例如：音阶、基本功'"
+          :disabled="busy"
+          aria-describedby="content-hint content-count"
+        />
+        <span id="content-count" class="muted small"
+          >{{ contentLength }} / {{ PRACTICE_CONTENT_LIMIT }}字</span
+        >
+      </div>
+      <p id="content-hint" class="form-note">歌曲和练习内容至少填写一项，也可以同时填写。</p>
       <p class="form-note">
         {{
           kind === 'rehearsal'
