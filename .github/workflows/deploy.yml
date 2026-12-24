@@ -1,0 +1,65 @@
+name: Deploy CloudBase Website
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一时间只允许一个发布任务，避免并发覆盖。
+concurrency:
+  group: cloudbase-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        env:
+          VITE_APP_MODE: cloud
+          VITE_CLOUDBASE_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+          VITE_CLOUDBASE_PUBLISHABLE_KEY: ${{ secrets.VITE_CLOUDBASE_PUBLISHABLE_KEY }}
+          VITE_CLOUDBASE_FUNCTION: band-api
+        run: |
+          test -n "$VITE_CLOUDBASE_ENV_ID"
+          test -n "$VITE_CLOUDBASE_PUBLISHABLE_KEY"
+          npm run build
+
+      - name: Install CloudBase CLI
+        run: npm install --global @cloudbase/cli@3.10.1
+
+      - name: Deploy website
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+        run: |
+          test -n "$TCB_SECRET_ID"
+          test -n "$TCB_SECRET_KEY"
+          test -n "$TCB_ENV_ID"
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb hosting deploy ./dist -e "$TCB_ENV_ID" --safe --verify
