@@ -354,6 +354,15 @@ test('已有003数据库升级和重复迁移保留历史记录与出勤', async
       record.date,
       owner.id,
     ]);
+    const songId = randomUUID();
+    await old.query(
+      "INSERT INTO app.songs(id,title,normalized_title) VALUES ($1,'春日影','春日影')",
+      [songId],
+    );
+    await old.query(
+      'INSERT INTO app.rehearsal_songs(rehearsal_id,song_id,position) VALUES ($1,$2,0)',
+      [record.id, songId],
+    );
     await old.query(
       "INSERT INTO app.attendance(rehearsal_id,member_id,status) VALUES ($1,$2,'leave')",
       [record.id, owner.id],

@@ -117,7 +117,7 @@ async function save(input: RecordInput & { create: boolean }) {
     <div v-else-if="!visible.length && !error" class="empty-state">
       <span class="empty-icon"><AppIcon name="music" :size="32" /></span>
       <h3>每一次练习，都算数。</h3>
-      <p>记下今天练过的歌，积累自己的音乐日常。</p>
+      <p>记下今天练过的歌和练习内容，积累自己的音乐日常。</p>
       <button class="button soft" @click="edit()">记录一次练习</button>
     </div>
     <div v-else class="practice-grid">
@@ -145,12 +145,29 @@ async function save(input: RecordInput & { create: boolean }) {
           </button>
         </div>
         <div class="practice-song-label">
-          <span>本次练习</span><span>{{ record.songs.length }}首歌</span>
+          <span>本次练习</span><span v-if="record.songs.length">{{ record.songs.length }}首歌</span>
         </div>
-        <div class="chips">
+        <div v-if="record.songs.length" class="chips">
           <span v-for="song in record.songs" :key="song.id" class="song-chip"
             ><AppIcon name="music" :size="12" />{{ song.title }}</span
           >
+        </div>
+        <div v-if="record.practiceContent" class="personal-practice-content">
+          <details
+            v-if="
+              record.practiceContent.length > 160 || record.practiceContent.split('\n').length > 3
+            "
+          >
+            <summary>
+              <span class="practice-content-text content-preview">{{
+                record.practiceContent
+              }}</span>
+              <span class="text-button content-expand">展开练习内容</span>
+              <span class="text-button content-collapse">收起练习内容</span>
+            </summary>
+            <p class="practice-content-text">{{ record.practiceContent }}</p>
+          </details>
+          <p v-else class="practice-content-text">{{ record.practiceContent }}</p>
         </div>
       </article>
     </div>

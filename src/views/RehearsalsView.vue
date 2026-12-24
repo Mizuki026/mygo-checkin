@@ -232,7 +232,7 @@ async function setCancelled() {
     <div v-else-if="!visible.length && !error" class="empty-state">
       <span class="empty-icon"><AppIcon name="calendar" :size="32" /></span>
       <h3>这一页，等你们来写。</h3>
-      <p>记录一次排练，留下日期、曲目和一起的人。</p>
+      <p>记录一次排练，留下练过的歌、练习内容和一起的人。</p>
       <button class="button soft" @click="edit()">
         <AppIcon name="plus" :size="16" />记录排练
       </button>
@@ -254,12 +254,15 @@ async function setCancelled() {
             <span>{{ record.date.slice(0, 4) }} · {{ weekday.format(new Date(record.date)) }}</span>
           </time>
           <div class="session-body">
-            <div class="chips">
+            <div v-if="record.songs.length || record.date === today" class="chips">
               <span v-if="record.date === today" class="today-tag">今天</span>
               <span v-for="song in record.songs" :key="song.id" class="song-chip">
                 <AppIcon name="music" :size="14" />{{ song.title }}
               </span>
             </div>
+            <p v-if="record.practiceContent" class="practice-content-text content-preview">
+              {{ record.practiceContent }}
+            </p>
             <div class="session-meta">
               <AppIcon name="members" :size="15" />
               <span
@@ -331,7 +334,7 @@ async function setCancelled() {
       <p v-if="selected.cancelled" class="cancelled-note">
         排练已取消，暂不能登记出勤或请假。原出勤记录已保留。
       </p>
-      <div class="detail-song-list">
+      <div v-if="selected.songs.length" class="detail-song-list">
         <h3>
           本次歌单 <span class="muted small">{{ selected.songs.length }}首</span>
         </h3>
@@ -340,6 +343,11 @@ async function setCancelled() {
             ><AppIcon name="music" :size="14" />{{ song.title }}</span
           >
         </div>
+      </div>
+      <p v-else class="muted small">本次未记录歌曲</p>
+      <div v-if="selected.practiceContent" class="detail-practice-content">
+        <h3>练习内容</h3>
+        <p class="practice-content-text">{{ selected.practiceContent }}</p>
       </div>
       <div class="attendance-heading">
         <h3>谁在现场</h3>
@@ -382,7 +390,7 @@ async function setCancelled() {
         :disabled="busy"
         @click="edit(selected)"
       >
-        <AppIcon name="edit" :size="16" />修改排练信息
+        <AppIcon name="edit" :size="16" />修改排练记录
       </button>
       <button
         v-if="selected.createdBy === currentMember?.id"

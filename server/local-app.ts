@@ -26,7 +26,8 @@ export function createLocalApp(
   const allowedOrigin = options.origin || `http://127.0.0.1:${process.env.WEB_PORT || 5173}`;
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(express.json({ limit: '16kb' }));
+  // 容纳30首歌曲与2000码点内容同时填写时的 UTF-8 / JSON 编码体积。
+  app.use(express.json({ limit: '32kb' }));
   app.use((_request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');
     next();
@@ -151,8 +152,16 @@ export function createLocalApp(
       response: express.Response,
       _next: express.NextFunction,
     ) => {
-      const failure =
-        error instanceof SyntaxError ? new AppError('INVALID_INPUT', '请求内容不正确。') : error;
+      const tooLarge =
+        typeof error === 'object' &&
+        error !== null &&
+        'type' in error &&
+        error.type === 'entity.too.large';
+      const failure = tooLarge
+        ? new AppError('INVALID_INPUT', '提交内容过大，请缩短后重试。')
+        : error instanceof SyntaxError
+          ? new AppError('INVALID_INPUT', '请求内容不正确。')
+          : error;
       response.status(failure instanceof AppError ? 400 : 500).json(errorResponse(failure));
     },
   );

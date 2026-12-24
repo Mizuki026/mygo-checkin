@@ -20,6 +20,8 @@ async function interceptSummary(page: Page, value: () => unknown) {
 test('本月时长端到端：创建、修改、跨账号只读、取消与恢复保留出勤', async ({ page, browser }) => {
   await login(page);
   await expect(summary(page).locator('.duration-total')).toBeVisible();
+  const countLabel = page.locator('.section-title > span');
+  const initialCount = Number((await countLabel.innerText()).match(/\d+/)![0]);
   const data = await page.evaluate(async () => {
     const response = await fetch('/api', {
       method: 'POST',
@@ -46,15 +48,17 @@ test('本月时长端到端：创建、修改、跨账号只读、取消与恢�
   await page.getByLabel('结束时间', { exact: true }).fill(shanghaiDateTimeInput(end.toISOString()));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByLabel('这次一起练了哪些歌').fill(title);
-  await page.getByRole('button', { name: '添加', exact: true }).click();
+  const content = `${title}\n即兴配合`;
+  await page.getByLabel('练习内容', { exact: true }).fill(content);
   await page.getByRole('button', { name: '保存记录' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(summary(page).locator('.duration-total')).toHaveText(
     formatDuration(data.totalMinutes + minutes),
   );
+  await expect(countLabel).toHaveText(`本月 ${initialCount + 1} 次`);
   const card = page.locator('.session-card').filter({ hasText: title });
   await card.getByRole('button').click();
+  await expect(page.getByRole('dialog').locator('.practice-content-text')).toHaveText(content);
   await page.getByRole('button', { name: '我参加了', exact: true }).click();
   await expect(page.getByRole('button', { name: '我已签到' })).toBeDisabled();
 
@@ -70,7 +74,7 @@ test('本月时长端到端：创建、修改、跨账号只读、取消与恢�
     );
     await otherPage.locator('.session-card').filter({ hasText: title }).getByRole('button').click();
     await expect(
-      otherPage.getByRole('button', { name: /取消排练|恢复排练|修改排练信息/ }),
+      otherPage.getByRole('button', { name: /取消排练|恢复排练|修改排练记录/ }),
     ).toHaveCount(0);
     await expect(otherPage.locator('.detail-time')).toContainText(
       shanghaiDateTimeInput(start.toISOString()).replace('T', ' '),
@@ -84,6 +88,7 @@ test('本月时长端到端：创建、修改、跨账号只读、取消与恢�
     await expect(summary(page).locator('.duration-total')).toHaveText(
       formatDuration(data.totalMinutes),
     );
+    await expect(countLabel).toHaveText(`本月 ${initialCount} 次`);
     await otherPage.reload();
     await otherPage.locator('.session-card').filter({ hasText: title }).getByRole('button').click();
     await expect(otherPage.getByRole('button', { name: '我参加了', exact: true })).toBeDisabled();
@@ -93,12 +98,14 @@ test('本月时长端到端：创建、修改、跨账号只读、取消与恢�
     await expect(summary(page).locator('.duration-total')).toHaveText(
       formatDuration(data.totalMinutes + minutes),
     );
+    await expect(countLabel).toHaveText(`本月 ${initialCount + 1} 次`);
+    await expect(page.getByRole('dialog').locator('.practice-content-text')).toHaveText(content);
     await expect(page.getByRole('button', { name: '我已签到' })).toBeDisabled();
     await expect(
       page.locator('.attendance-row').filter({ hasText: '长崎素世' }).locator('.status-badge'),
     ).toHaveText('已请假');
 
-    await page.getByRole('button', { name: '修改排练信息' }).click();
+    await page.getByRole('button', { name: '修改排练记录' }).click();
     await expect(page.getByLabel('开始时间', { exact: true })).toHaveValue(
       shanghaiDateTimeInput(start.toISOString()).slice(11),
     );

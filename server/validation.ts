@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { AppError } from './errors.js';
 import { shanghaiToday } from '../shared/contracts.js';
+import {
+  normalizePracticeContent,
+  practiceContentLength,
+  PRACTICE_CONTENT_LIMIT,
+  PRACTICE_CONTENT_TOO_LONG,
+  RECORD_CONTENT_REQUIRED,
+} from '../shared/practice-content.js';
 
 const date = z.iso.date();
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -29,7 +36,8 @@ const recordFields = {
   id: z.uuid(),
   date,
   create: z.boolean(),
-  songs: z.array(z.string().trim().min(1).max(100)).min(1).max(30),
+  songs: z.array(z.string().trim().min(1).max(100)).max(30),
+  practiceContent: z.string().optional(),
 };
 const timestamp = z.iso
   .datetime({ offset: true })
@@ -65,8 +73,20 @@ export function prepareRecord(value: unknown, kind: 'rehearsal' | 'practice' = '
         '请同时填写有效的起止时间，结束须晚于开始，排练日期须为开始日期。',
       );
   }
+  const practiceContent =
+    parsed.practiceContent === undefined
+      ? undefined
+      : normalizePracticeContent(parsed.practiceContent);
+  if (
+    practiceContent !== undefined &&
+    practiceContentLength(practiceContent) > PRACTICE_CONTENT_LIMIT
+  )
+    throw new AppError('INVALID_INPUT', PRACTICE_CONTENT_TOO_LONG);
+  if (!parsed.songs.length && (parsed.create || practiceContent !== undefined) && !practiceContent)
+    throw new AppError('INVALID_INPUT', RECORD_CONTENT_REQUIRED);
   return {
     ...parsed,
+    ...(practiceContent !== undefined ? { practiceContent } : {}),
     songs: [
       ...new Map(
         parsed.songs.map((title) => [title.normalize('NFKC').toLowerCase(), title]),
