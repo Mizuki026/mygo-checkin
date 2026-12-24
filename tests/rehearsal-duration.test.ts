@@ -93,7 +93,7 @@ test('修改时间、月份、未来结束时间后重算；旧编辑请求保�
   expect((await service.monthlyRehearsalDuration()).totalMinutes).toBe(0);
   await expect(
     service.saveRecord('rehearsal', owner, { ...old, date: '2026-12-20' }),
-  ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  ).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('起止时间') });
 });
 
 test('上海月边界、跨日跨月跨年：以开始月份归属，不截断或提前计入', async () => {
@@ -182,6 +182,31 @@ test('只有创建者可改时间、取消与恢复；未登录和非成员不�
   await expect(
     service.setCancelled(owner, { rehearsalId: randomUUID(), cancelled: true }),
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+});
+
+test('修改排练的歌单写入失败时，日期和起止时间一并回滚', async () => {
+  const record = input();
+  await service.saveRecord('rehearsal', owner, record);
+  const before = await service.rehearsals();
+  await database.exec(`CREATE FUNCTION app.fail_duration_song() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION '模拟排练歌单失败'; END $$;
+    CREATE TRIGGER fail_duration_song BEFORE INSERT ON app.rehearsal_songs FOR EACH ROW EXECUTE FUNCTION app.fail_duration_song();`);
+  try {
+    await expect(
+      service.saveRecord('rehearsal', owner, {
+        ...input('2026-12-21'),
+        id: record.id,
+        create: false,
+        songs: ['不能写入的歌'],
+      }),
+    ).rejects.toThrow('模拟排练歌单失败');
+  } finally {
+    await database.exec(
+      'DROP TRIGGER fail_duration_song ON app.rehearsal_songs; DROP FUNCTION app.fail_duration_song();',
+    );
+  }
+  expect(await service.rehearsals()).toEqual(before);
+  expect((await service.monthlyRehearsalDuration()).totalMinutes).toBe(150);
 });
 
 test.each([

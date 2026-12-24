@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import type { AttendanceStatus, RecordInput, Rehearsal } from '../../shared/contracts';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import type {
+  AttendanceStatus,
+  MonthlyRehearsalDuration,
+  RehearsalInput,
+  Rehearsal,
+} from '../../shared/contracts';
+import { shanghaiToday } from '../../shared/contracts';
 import { api, messageOf } from '../lib/api';
 import {
   bootstrap,
@@ -17,6 +23,7 @@ import MemberAvatar from '../components/MemberAvatar.vue';
 import AppIcon from '../components/AppIcon.vue';
 import Modal from '../components/Modal.vue';
 import RecordEditor from '../components/RecordEditor.vue';
+import { formatDuration, rehearsalTimeLabel } from '../lib/rehearsal-time';
 
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'Asia/Shanghai' });
 const statusText = { present: '已出勤', leave: '已请假', absent: '缺席', upcoming: '待开始' };
@@ -24,6 +31,14 @@ const statusIcon = { present: 'check', leave: 'minus', absent: 'close', upcoming
 const records = ref<Rehearsal[]>([]);
 const loading = ref(true);
 const error = ref('');
+const duration = ref<MonthlyRehearsalDuration>();
+const durationError = ref('');
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let refreshing: Promise<void> | undefined;
+let refreshAgain = false;
+let revision = 0;
+let active = true;
+let requestAge = 0;
 const filter = ref('all');
 const selectedId = ref('');
 const editor = ref(false);
@@ -39,7 +54,10 @@ const visible = computed(() =>
   ),
 );
 const monthCount = computed(
-  () => records.value.filter((record) => record.date.startsWith(today.value.slice(0, 7))).length,
+  () =>
+    records.value.filter(
+      (record) => !record.cancelled && record.date.startsWith(today.value.slice(0, 7)),
+    ).length,
 );
 function statusOf(record: Rehearsal, memberId = currentMember.value?.id) {
   return record.attendance.find((attendance) => attendance.memberId === memberId)?.status;
@@ -50,17 +68,62 @@ function statusClass(record: Rehearsal, memberId = currentMember.value?.id) {
 function statusLabel(record: Rehearsal, memberId = currentMember.value?.id) {
   return statusText[statusClass(record, memberId)];
 }
-async function load() {
-  try {
-    records.value = await api<Rehearsal[]>('rehearsals.list');
-    error.value = '';
-  } catch (reason) {
-    error.value = messageOf(reason);
-  } finally {
-    loading.value = false;
-  }
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  if (!active || document.visibilityState !== 'visible') return;
+  const due =
+    duration.value && !durationError.value
+      ? Date.parse(duration.value.nextRefreshAt) - Date.parse(duration.value.serverNow) - requestAge
+      : 60000;
+  refreshTimer = setTimeout(() => void load(), Math.min(60000, Math.max(250, due)));
+}
+function load(): Promise<void> {
+  refreshAgain = true;
+  if (refreshing) return refreshing;
+  clearTimeout(refreshTimer);
+  refreshing = (async () => {
+    do {
+      refreshAgain = false;
+      const requestedRevision = revision;
+      const started = performance.now();
+      const [list, summary] = await Promise.allSettled([
+        api<Rehearsal[]>('rehearsals.list'),
+        api<MonthlyRehearsalDuration>('rehearsals.monthly-duration'),
+      ]);
+      if (!active) return;
+      if (requestedRevision !== revision) {
+        refreshAgain = true;
+        continue;
+      }
+      if (list.status === 'fulfilled') {
+        records.value = list.value;
+        error.value = '';
+      } else error.value = messageOf(list.reason);
+      if (summary.status === 'fulfilled') {
+        duration.value = summary.value;
+        durationError.value = '';
+        requestAge = performance.now() - started;
+        if (bootstrap.value)
+          bootstrap.value.today = shanghaiToday(new Date(summary.value.serverNow));
+      } else durationError.value = messageOf(summary.reason);
+      loading.value = false;
+    } while (refreshAgain && active);
+  })().finally(() => {
+    refreshing = undefined;
+    scheduleRefresh();
+  });
+  return refreshing;
 }
 useRefresh(load);
+function visibilityChanged() {
+  if (document.visibilityState !== 'visible') clearTimeout(refreshTimer);
+}
+onMounted(() => document.addEventListener('visibilitychange', visibilityChanged));
+onUnmounted(() => {
+  active = false;
+  clearTimeout(refreshTimer);
+  document.removeEventListener('visibilitychange', visibilityChanged);
+});
 function open(record: Rehearsal) {
   selectedId.value = record.id;
   detailError.value = '';
@@ -70,8 +133,9 @@ function edit(record?: Rehearsal) {
   selectedId.value = '';
   editor.value = true;
 }
-async function save(input: RecordInput & { create: boolean }) {
+async function save(input: RehearsalInput & { create: boolean }) {
   const saved = await api<Rehearsal>('rehearsals.save', input);
+  revision++;
   records.value = [saved, ...records.value.filter((record) => record.id !== saved.id)].sort(
     (a, b) => b.date.localeCompare(a.date),
   );
@@ -80,9 +144,10 @@ async function save(input: RecordInput & { create: boolean }) {
       if (!bootstrap.value.songs.some((item) => item.id === song.id))
         bootstrap.value.songs.push(song);
   notify(input.create ? '排练已记录，记得为自己签到。' : '排练记录已更新。');
+  await load();
 }
 async function setStatus(status: AttendanceStatus) {
-  if (!selected.value) return;
+  if (!selected.value || selected.value.cancelled) return;
   busy.value = true;
   detailError.value = '';
   try {
@@ -90,10 +155,33 @@ async function setStatus(status: AttendanceStatus) {
       rehearsalId: selected.value.id,
       status,
     });
+    revision++;
     records.value = records.value.map((record) => (record.id === saved.id ? saved : record));
     notify(status === 'present' ? '出勤已记录，统计已更新。' : '请假已记录，统计已更新。');
+    await load();
   } catch (reason) {
     detailError.value = messageOf(reason);
+    await load();
+  } finally {
+    busy.value = false;
+  }
+}
+async function setCancelled() {
+  if (!selected.value) return;
+  busy.value = true;
+  detailError.value = '';
+  try {
+    const saved = await api<Rehearsal>('rehearsals.set-cancelled', {
+      rehearsalId: selected.value.id,
+      cancelled: !selected.value.cancelled,
+    });
+    revision++;
+    records.value = records.value.map((record) => (record.id === saved.id ? saved : record));
+    notify(saved.cancelled ? '排练已取消，已从统计中移除。' : '排练已恢复，原出勤记录已保留。');
+    await load();
+  } catch (reason) {
+    detailError.value = messageOf(reason);
+    await load();
   } finally {
     busy.value = false;
   }
@@ -102,6 +190,22 @@ async function setStatus(status: AttendanceStatus) {
 <template>
   <section>
     <BandBanner />
+    <section class="rehearsal-duration" aria-label="本月排练时长">
+      <div class="duration-heading">
+        <AppIcon name="clock" :size="20" />
+        <h2>{{ durationError && duration ? '排练时长（上次结果）' : '本月排练时长' }}</h2>
+        <span v-if="duration">{{ duration.month }}</span>
+      </div>
+      <strong v-if="duration" class="duration-total">{{
+        formatDuration(duration.totalMinutes)
+      }}</strong>
+      <p v-else-if="!durationError" class="muted">正在统计排练时长…</p>
+      <p v-if="durationError" class="error-message" role="alert">
+        {{ duration ? '更新失败，当前显示上次结果。' : '' }}{{ durationError }}
+        <button class="text-button" @click="load">重试</button>
+      </p>
+      <p class="muted small">仅累计已结束且未取消的排练，按开始月份统计</p>
+    </section>
     <div class="page-heading">
       <div class="section-title">
         <h1>集体排练</h1>
@@ -172,6 +276,7 @@ async function setStatus(status: AttendanceStatus) {
               >
               <span class="creator">{{ nameOf(record.createdBy) }} 创建</span>
             </div>
+            <p class="session-time">{{ rehearsalTimeLabel(record.startsAt, record.endsAt) }}</p>
           </div>
           <div class="roll-call">
             <span
@@ -190,7 +295,8 @@ async function setStatus(status: AttendanceStatus) {
             </span>
           </div>
           <div class="session-end">
-            <span class="status-badge" :class="statusClass(record)"
+            <span v-if="record.cancelled" class="status-badge cancelled">已取消</span>
+            <span class="status-badge" :class="statusClass(record)" v-else
               ><i></i>{{ statusLabel(record) }}</span
             >
             <AppIcon name="arrow" :size="18" />
@@ -218,6 +324,13 @@ async function setStatus(status: AttendanceStatus) {
       <div class="detail-info">
         <span>{{ selected.date }}</span><span>{{ nameOf(selected.createdBy) }}创建</span>
       </div>
+      <p class="detail-time">
+        {{ rehearsalTimeLabel(selected.startsAt, selected.endsAt)
+        }}<span class="small muted"> · 北京时间</span>
+      </p>
+      <p v-if="selected.cancelled" class="cancelled-note">
+        排练已取消，暂不能登记出勤或请假。原出勤记录已保留。
+      </p>
       <div class="detail-song-list">
         <h3>
           本次歌单 <span class="muted small">{{ selected.songs.length }}首</span>
@@ -246,7 +359,7 @@ async function setStatus(status: AttendanceStatus) {
       <div class="attendance-actions">
         <button
           class="button primary"
-          :disabled="busy || statusOf(selected) === 'present'"
+          :disabled="busy || selected.cancelled || statusOf(selected) === 'present'"
           @click="setStatus('present')"
         >
           <AppIcon name="check" :size="18" />{{
@@ -254,7 +367,7 @@ async function setStatus(status: AttendanceStatus) {
           }}</button
         ><button
           class="button soft"
-          :disabled="busy || statusOf(selected) === 'leave'"
+          :disabled="busy || selected.cancelled || statusOf(selected) === 'leave'"
           @click="setStatus('leave')"
         >
           <AppIcon name="leaf" :size="17" />{{
@@ -262,14 +375,24 @@ async function setStatus(status: AttendanceStatus) {
           }}
         </button>
       </div>
-      <p class="form-note">可以补记或修改自己的状态，统计随之更新。</p>
+      <p v-if="!selected.cancelled" class="form-note">可以补记或修改自己的状态，统计随之更新。</p>
       <button
         v-if="selected.createdBy === currentMember?.id"
         class="edit-record-link"
         :disabled="busy"
         @click="edit(selected)"
       >
-        <AppIcon name="edit" :size="16" />修改日期和歌单
+        <AppIcon name="edit" :size="16" />修改排练信息
+      </button>
+      <button
+        v-if="selected.createdBy === currentMember?.id"
+        class="edit-record-link"
+        :disabled="busy"
+        @click="setCancelled"
+      >
+        <AppIcon :name="selected.cancelled ? 'refresh' : 'close'" :size="16" />{{
+          selected.cancelled ? '恢复排练' : '取消排练'
+        }}
       </button>
     </Modal>
   </section>

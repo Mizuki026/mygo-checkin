@@ -171,6 +171,12 @@ BEGIN
           RAISE EXCEPTION USING ERRCODE = 'P1011', MESSAGE = '这条记录只能由本人或创建者修改。';
         END IF;
         IF p_action = 'rehearsals.save' THEN
+          IF NOT has_times AND EXISTS (
+            SELECT 1 FROM app.rehearsals WHERE id = record_id AND starts_at IS NOT NULL
+              AND (starts_at AT TIME ZONE 'Asia/Shanghai')::date <> record_date
+          ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'P1012', MESSAGE = '修改日期时请同步更新排练起止时间，刷新应用后重试。';
+          END IF;
           UPDATE app.rehearsals SET rehearsal_date = record_date,
             starts_at = CASE WHEN has_times THEN record_start ELSE starts_at END,
             ends_at = CASE WHEN has_times THEN record_end ELSE ends_at END,
