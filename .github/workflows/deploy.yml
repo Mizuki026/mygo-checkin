@@ -49,17 +49,73 @@ jobs:
           test -n "$VITE_CLOUDBASE_PUBLISHABLE_KEY"
           npm run build
 
+      - name: Install function production dependencies
+        run: |
+          npm ci \
+            --prefix dist-cloud \
+            --omit=dev \
+            --ignore-scripts \
+            --no-audit \
+            --no-fund
+
+          test -f dist-cloud/index.js
+          test -d dist-cloud/node_modules/@cloudbase/node-sdk
+
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli@3.10.1
 
-      - name: Deploy website
+      - name: Deploy function and website
         env:
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
         run: |
+          set -euo pipefail
+
           test -n "$TCB_SECRET_ID"
           test -n "$TCB_SECRET_KEY"
           test -n "$TCB_ENV_ID"
-          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
-          tcb hosting deploy ./dist -e "$TCB_ENV_ID" --safe --verify
+
+          tcb login \
+            --apiKeyId "$TCB_SECRET_ID" \
+            --apiKey "$TCB_SECRET_KEY"
+
+          tcb fn code update band-api \
+            --config-file cloudbaserc.ci.json \
+            --dir dist-cloud \
+            --deployMode cos \
+            -e "$TCB_ENV_ID"
+
+          # 等待函数恢复 Active，只输出状态，避免打印环境变量。
+          status=""
+          for attempt in $(seq 1 30); do
+            status="$(tcb fn detail band-api -e "$TCB_ENV_ID" --json |
+              node -e '
+                let input = "";
+                for await (const chunk of process.stdin) input += chunk;
+                const result = JSON.parse(input);
+                const info = result.data ?? result;
+                if (typeof info.Status !== "string") {
+                  throw new Error("Cannot read function status");
+                }
+                process.stdout.write(info.Status);
+              ' --input-type=module)"
+
+            echo "Function status: $status"
+
+            if [ "$status" = "Active" ]; then
+              break
+            fi
+
+            sleep 5
+          done
+
+          if [ "$status" != "Active" ]; then
+            echo "Function did not become Active; website deployment stopped."
+            exit 1
+          fi
+
+          tcb hosting deploy ./dist \
+            -e "$TCB_ENV_ID" \
+            --safe \
+            --verify
