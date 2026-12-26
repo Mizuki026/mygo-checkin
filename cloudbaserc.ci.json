@@ -1,0 +1,12 @@
+{
+  "functionRoot": ".",
+  "functions": [
+    {
+      "name": "band-api",
+      "dir": "dist-cloud",
+      "handler": "index.main",
+      "installDependency": false,
+      "ignore": []
+    }
+  ]
+}
