@@ -51,6 +51,8 @@ jobs:
 
       - name: Install function production dependencies
         run: |
+          set -euo pipefail
+
           npm ci \
             --prefix dist-cloud \
             --omit=dev \
@@ -59,7 +61,14 @@ jobs:
             --no-fund
 
           test -f dist-cloud/index.js
-          test -d dist-cloud/node_modules/@cloudbase/node-sdk
+          test -d dist-cloud/node_modules/ws
+          test ! -e dist-cloud/node_modules/@cloudbase/node-sdk
+
+          # zip 直传上限为 1.5 MB；提前验证，避免构建产物增长后才发现无法发布。
+          (cd dist-cloud && zip -q -r "$RUNNER_TEMP/band-api.zip" .)
+          size="$(stat -c%s "$RUNNER_TEMP/band-api.zip")"
+          echo "Function package ZIP bytes: $size"
+          test "$size" -le $((1536 * 1024))
 
       - name: Install CloudBase CLI
         run: npm install --global @cloudbase/cli@3.10.1
@@ -80,10 +89,12 @@ jobs:
             --apiKeyId "$TCB_SECRET_ID" \
             --apiKey "$TCB_SECRET_KEY"
 
+          # 依赖已打入入口，函数包小于 1.5 MB；使用 zip 直传，避免 runner
+          # 跨网络上传到 COS 时受固定超时限制而失败。
           tcb fn code update band-api \
             --config-file cloudbaserc.ci.json \
             --dir dist-cloud \
-            --deployMode cos \
+            --deployMode zip \
             -e "$TCB_ENV_ID"
 
           # 平台明确失败时立即退出；只有 Active 才继续发布前端。

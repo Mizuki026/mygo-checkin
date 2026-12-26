@@ -9,7 +9,7 @@ const sql = await buildCloudSql(JSON.parse(await readFile(source, 'utf8')));
 await mkdir('dist-deploy', { recursive: true });
 await writeFile('dist-deploy/cloudbase-https.sql', sql);
 await writeFile('dist-deploy/band-api.rego', await readFile('database/band-api.rego', 'utf8'));
-// Node.js 24 云函数不支持自动安装依赖，使用已锁定的生产依赖随包上传。
+// SDK 及其依赖已打入入口；这里只安装启动时探测的可选依赖 ws（锁定版本）。
 const npmCli =
   process.env.npm_execpath || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
 const install = spawnSync(
