@@ -86,34 +86,8 @@ jobs:
             --deployMode cos \
             -e "$TCB_ENV_ID"
 
-          # 等待函数恢复 Active，只输出状态，避免打印环境变量。
-          status=""
-          for attempt in $(seq 1 30); do
-            status="$(tcb fn detail band-api -e "$TCB_ENV_ID" --json |
-              node -e '
-                let input = "";
-                for await (const chunk of process.stdin) input += chunk;
-                const result = JSON.parse(input);
-                const info = result.data ?? result;
-                if (typeof info.Status !== "string") {
-                  throw new Error("Cannot read function status");
-                }
-                process.stdout.write(info.Status);
-              ' --input-type=module)"
-
-            echo "Function status: $status"
-
-            if [ "$status" = "Active" ]; then
-              break
-            fi
-
-            sleep 5
-          done
-
-          if [ "$status" != "Active" ]; then
-            echo "Function did not become Active; website deployment stopped."
-            exit 1
-          fi
+          # 平台明确失败时立即退出；只有 Active 才继续发布前端。
+          npx --no-install tsx scripts/wait-cloud-function.ts
 
           tcb hosting deploy ./dist \
             -e "$TCB_ENV_ID" \

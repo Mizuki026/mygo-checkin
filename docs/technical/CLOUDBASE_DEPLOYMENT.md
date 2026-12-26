@@ -40,6 +40,15 @@
 - 五位成员对应身份可通过服务端RPC读取时长；客户端角色仍无业务Schema与两项RPC权限，服务端角色仍只经公开RPC访问，未登录调用继续被拒绝。此检查不等同于五名成员在真实浏览器完成写入。
 - 前端发布入口仍为PR合并触发的 `Deploy CloudBase Website`，采用 `--safe --verify` 上传；发布完成状态以PR记录和对应Actions运行结果为准。
 
+### 云函数自动发布首次运行与失败排查（2026-12-26）
+
+- 目标：在现有 `main` 推送发布中依次执行测试、构建、安装函数生产依赖、更新已有 `band-api`、确认 `Active` 和发布前端。通过仅更新代码保留云端运行配置和服务端 API Key；数据库迁移仍由维护者独立执行。本次不调整账号、密钥、OPA 或数据库。
+- `f6283eb` 已接入 `cloudbaserc.ci.json` 和代码更新步骤。首次 [Actions #4](https://github.com/Mizuki026/mygo-checkin/actions/runs/51873307887) 的91项测试、类型检查、构建及生产依赖安装通过，CLI 于北京时间08:51:17报告代码上传成功，平台随后于08:51:20进入 `UpdateFailed`，最终作业失败。前端发布未执行，不能将本次运行记为自动部署成功。
+- 已通过 CLI 和登录后的控制台核对：运行时、入口、内存、超时及环境变量配置仍保留；控制台明确说明更新失败时继续调用更新前的函数。下载接口返回旧版本代码，不可用它验证失败的新代码包。
+- 当前阻塞：`StatusDesc`、`CodeError`、`CodeResult` 为空，`StatusReasons` 为空数组，控制台错误详情也为空，函数日志页在最近一小时无记录。尚未确定平台更新失败的根因，不能据此认定为密钥权限、依赖或 COS 上传错误。需结合平台进一步的部署诊断或工单定位；[官方排查说明](https://docs.cloudbase.net/cloud-function/v2/troubleshooting)要求提供环境 ID、函数名称和请求 ID，另应附本次运行链接及时间。
+- 已修复可独立验证的问题：原内联循环把 `UpdateFailed` 当成仍在更新而持续等待30次。工作流改用 `scripts/wait-cloud-function.ts`，仅在创建、更新或版本发布中等待，终止状态立即失败；查询失败、异常响应和未知状态同样阻止前端发布。只输出已知状态，不打印函数完整详情、环境变量或 CLI 原始错误。
+- 验收：15项状态检查回归测试、类型检查、Prettier检查及工作流3个多行脚本的 `bash -n` 语法检查通过；实际发布仍须在根因解决后由新的 Actions 运行确认代码更新、平台 `Active`、前端上传校验和登录后的业务读取。本次诊断不自动重试、重新发布或推送提交。
+
 ## 2. 生成部署文件
 
 根目录 `.env` 配置 `VITE_APP_MODE=cloud`、`VITE_CLOUDBASE_ENV_ID`、`VITE_CLOUDBASE_PUBLISHABLE_KEY`、`VITE_CLOUDBASE_FUNCTION=band-api`。使用稳定版 JS SDK v3 的账号密码接口。`VITE_` 值公开到浏览器，只填写 Publishable Key。
