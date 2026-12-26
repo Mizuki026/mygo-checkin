@@ -11,6 +11,11 @@ $functionFiles = @(
 foreach ($functionFile in $functionFiles) {
     if (-not (Test-Path -LiteralPath $functionFile)) { throw "Missing build file $functionFile" }
 }
-Compress-Archive -LiteralPath $functionFiles -DestinationPath (Join-Path $deploymentDirectory 'band-api.zip') -Force
+$functionZip = Join-Path $deploymentDirectory 'band-api.zip'
+Compress-Archive -LiteralPath $functionFiles -DestinationPath $functionZip -Force
+$functionZipSize = (Get-Item -LiteralPath $functionZip).Length
+if ($functionZipSize -gt (1536 * 1024)) {
+    throw "dist-deploy/band-api.zip is $functionZipSize bytes and exceeds the 1.5 MB zip deployment limit."
+}
 Compress-Archive -Path (Join-Path $projectRoot 'dist/*') -DestinationPath (Join-Path $deploymentDirectory 'web.zip') -Force
-Write-Output 'Generated dist-deploy/band-api.zip and dist-deploy/web.zip'
+Write-Output "Generated dist-deploy/band-api.zip ($functionZipSize bytes) and dist-deploy/web.zip"

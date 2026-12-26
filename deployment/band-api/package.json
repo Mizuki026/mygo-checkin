@@ -1,0 +1,9 @@
+{
+  "name": "band-api",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

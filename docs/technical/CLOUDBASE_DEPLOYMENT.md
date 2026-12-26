@@ -58,6 +58,24 @@
 - 发布后只读复核：函数状态仍为上一轮的 `UpdateFailed`，修改时间仍是08:51:20；函数ID、运行时、入口、超时、内存、依赖安装选项和环境变量内容与重试前一致。本次未使云函数进入新的更新状态。
 - 结论：自动部署配置已推送且真实触发，但完整发布验收未通过。本轮上传网络超时已有明确证据；上一轮上传成功后平台进入 `UpdateFailed` 的具体原因仍未查明，不能由本轮错误推定。未提交工单，也未在失败后自动发起第三次发布。本文档记录提交使用 `[skip ci]`，避免仅同步记录再次触发部署。
 
+### V2 限制与部署产物核对（2026-12-26）
+
+- 结论：已核对的包大小、文件数量、运行时、入口、依赖安装方式和环境变量均符合当前 V2 要求，未发现代码包超限证据。此结论不代表发布已成功，也不能解释首次上传完成后的 `UpdateFailed`。
+- 官方 [V2 配额与限制](https://docs.cloudbase.net/cloud-function/v2/limits)规定压缩包不超过100 MB、解压后不超过500 MB、文件不超过20,000个。对当前 `dist-cloud` 在本机重新生成 ZIP 后实测为11,887,019字节（约11.9 MB）、解压文件合计40,714,972字节（约40.7 MB）、6,125个文件。测量产物和结果保存在 Git 忽略的 `.local/automation-retry-20261226/package-audit/`。失败的 Actions 未留存原始 ZIP，因此本地测量不能视为该次 CI 包的逐字节审计；不同平台或压缩器可能产生差异。
+- ZIP根目录仅包含 `index.js`、`package.json`、`package-lock.json` 和 `node_modules/`，与[普通云函数入口约定](https://docs.cloudbase.net/cloud-function/v2/event-function)一致。生产依赖由77个锁定包构成，实际SDK为 `@cloudbase/node-sdk@4.2.3`，函数包中未发现 `.node` 原生插件；此前仓库外隔离加载已通过。当前普通函数不是HTTP函数，不适用HTTP函数的9000端口及 `scf_bootstrap` 要求。
+- 云端读取为 `Nodejs24.11`、普通函数 `Event`、入口 `index.main`、1024 MB内存、30秒执行超时；环境变量名和值共1,330字节，小于8 KB，只有 `CLOUDBASE_APIKEY` 与 `CLOUDBASE_ENV_ID` 两项。层和触发器数量均为0，未绑定VPC。运行时和SDK要求见 [V2说明](https://docs.cloudbase.net/cloud-function/v2)，变量限制见[环境变量](https://docs.cloudbase.net/cloud-function/v2/env-vars)。API返回的兼容字段 `InitTimeout`、`CpuSize` 为0，未将这两个值当作控制台实际初始化超时或CPU规格的审计依据。
+- 该轮排查时工作流使用 `--deployMode cos`，不受CLI直接ZIP传输的1.5 MB上限约束；不能只把参数改成 `zip`，因为当时包超过该传输模式的限制。依赖已经本地安装并随包上传，`installDependency=false` 与[CLI部署说明](https://docs.cloudbase.net/cli-v1/functions/deploy)一致。更新代码的参数见[命令说明](https://docs.cloudbase.net/cli-v1/functions/code-update)。
+- 本机读取固定CLI `3.10.1` 的上传实现：COS PUT单次超时120,000毫秒，最多3次尝试，每次重新取得上传地址，并显式发送 `Content-Length`。同日npm查询的CLI最新版也是3.10.1。该客户端超时不同于平台代码包容量限制，也不同于函数30秒执行超时。本次约6分钟的上传失败与3次120秒尝试相符，但具体链路慢、不可达或其他网络故障仍未区分。
+- 依赖中包含63个source map文件，存在后续减包空间；本轮仅查询规则、只读核对云端配置及测量本地产物，不提交工单。
+
+### CI 上传 COS 超时修复（2026-12-26）
+
+- 根因：自动部署把 `@cloudbase/node-sdk` 作为外部依赖，运行时把完整生产依赖树安装进 `dist-cloud/node_modules`，共 6,125 个文件、解压后约 40.7 MB、ZIP 约 11.9 MB，其中约 19.2 MB 是 source map。GitHub runner 上传到上海 COS 时触发 CLI 的固定超时，运行约 6 分钟后报 `COS 上传失败: network timeout`。该错误不是函数执行 30 秒超时，也不是代码包超过 V2 配额。
+- 修复：`scripts/build-cloud.mjs` 改为用 esbuild 将 `@cloudbase/node-sdk` 及其传递依赖全部打入 `dist-cloud/index.js`，并在构建前删除旧 `dist-cloud`，避免残留的 `node_modules` 混入新包。`deployment/band-api/package.json` 与锁文件只保留启动时确实会被探测的可选依赖 `ws`；其余依赖、source map、测试和文档不再进入函数包。
+- 工作流改为 `--deployMode zip`，通过 CloudBase API 直接传输 ZIP，彻底绕开 COS 上传路径。zip 直传上限为 1.5 MB，工作流与本地 `scripts/package-cloud.ps1` 都会校验实际 ZIP 大小，超限时提前失败。`cloudbaserc.ci.json` 仍保持 `installDependency=false`，只更新已有函数代码，不修改运行时、入口、内存、超时、环境变量或数据库。
+- 本机验证：重新构建并安装函数依赖后，`dist-cloud` 共 23 个文件、解压约 3.6 MB。用与 CLI 同源的 manager-node 5.10.9 打包实现按 `zip` 模式实测代码包为 812,171 字节，base64 长度 1,082,896 字节，低于 1.5 MB（1,572,864 字节）直传上限；Windows `Compress-Archive` 生成的包为 652,255 字节。复制到仓库外的独立目录后，入口可正常加载并返回未登录结果 `UNAUTHENTICATED`，启动时不再提示缺少 `ws`；完整测试（107 项）、类型检查与生产构建均通过。
+- 待完成验收：本分支合并到 `main` 后，由新的 Actions 运行确认 `tcb fn code update --deployMode zip` 成功、平台状态回到 `Active`、前端 `--safe --verify` 完成，并在登录后读取真实业务数据。本分支不直接推送或触发发布；首次平台 `UpdateFailed` 的具体原因仍待平台诊断，本次上传超时修复不能推定该问题已经解决。
+
 ## 2. 生成部署文件
 
 根目录 `.env` 配置 `VITE_APP_MODE=cloud`、`VITE_CLOUDBASE_ENV_ID`、`VITE_CLOUDBASE_PUBLISHABLE_KEY`、`VITE_CLOUDBASE_FUNCTION=band-api`。使用稳定版 JS SDK v3 的账号密码接口。`VITE_` 值公开到浏览器，只填写 Publishable Key。
@@ -76,10 +94,10 @@ npm run cloud:prepare -- .local/members.json
 | --------------------- | ---------------------------------------------------------------------------------- |
 | `cloudbase-https.sql` | 自动应用未执行的迁移，保留原成员 ID 和历史记录，安装业务与备份 RPC、配置数据库权限 |
 | `band-api.rego`       | 云函数与 RPC 的 OPA 策略，使用 Rego v1                                             |
-| `band-api.zip`        | 普通云函数，含入口、清单、锁文件与 `node_modules/`，Windows 下自动生成             |
+| `band-api.zip`        | 普通云函数，含入口、清单、锁文件与 `node_modules/ws`，Windows 下自动生成           |
 | `web.zip`             | 前端静态资源，根目录含 `index.html`，Windows 下自动生成                            |
 
-生成脚本使用 `deployment/band-api/package-lock.json` 锁定函数生产依赖，先执行 `npm ci --omit=dev` 再打包。Node.js 22及以上不支持云端自动安装依赖，部署时关闭该选项。非 Windows 环境可分别将 `dist-cloud/` 和 `dist/` 的内容压缩，保持文件位于 ZIP 根目录。后续统一使用新版部署 SQL，旧 `.local/cloudbase-init.sql` 不作为 HTTPS 改版部署入口。
+生成脚本将 `@cloudbase/node-sdk` 及其传递依赖打入 `dist-cloud/index.js`；`deployment/band-api/package.json` 与锁文件只锁定运行时可选依赖 `ws`，打包前执行 `npm ci --omit=dev`。Node.js 22及以上不支持云端自动安装依赖，部署时关闭该选项。非 Windows 环境可将 `dist-cloud/` 和 `dist/` 的内容压缩，保持文件位于 ZIP 根目录，并确认函数包不超过 1.5 MB。后续统一使用新版部署 SQL，旧 `.local/cloudbase-init.sql` 不作为 HTTPS 改版部署入口。
 
 ## 3. 第一步，执行数据库升级 SQL
 
@@ -136,7 +154,7 @@ npx --yes --package @cloudbase/cli@3.10.1 tcb gateway policy set --file dist-dep
 
 ```powershell
 npm run cloud:prepare -- .local/members.json
-npx --yes --package @cloudbase/cli@3.10.1 tcb fn deploy band-api --config-file .local/cloudbaserc.runtime.json --dir dist-cloud --install-dependency false -e mygo-checkin-d5g0w7h82b8963a34 --force
+npx --yes --package @cloudbase/cli@3.10.1 tcb fn deploy band-api --config-file .local/cloudbaserc.runtime.json --dir dist-cloud --deployMode zip --install-dependency false -e mygo-checkin-d5g0w7h82b8963a34 --force
 ```
 
 用户身份使用当前 SDK 的 `app.auth().getUserInfo().uid`，每次请求重新读取，不在模块初始化时缓存，不从客户端请求体取得。参考 [Node.js 身份接口](https://docs.cloudbase.net/api-reference/webv3/authentication#getuserinfo)。
